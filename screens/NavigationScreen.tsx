@@ -24,20 +24,15 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Speech from 'expo-speech';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  Camera,
-  type CameraRef,
-  GeoJSONSource,
-  Layer,
-  Map,
-  type MapRef,
-  Marker,
-  type TrackUserLocation,
-  UserLocation,
-} from '@maplibre/maplibre-react-native';
+import MapView, {
+  Marker as RNMarker,
+  Polyline,
+  PROVIDER_DEFAULT,
+  PROVIDER_GOOGLE,
+  type Region,
+} from 'react-native-maps';
 import { LiquidGlassSurface } from '../components/LiquidGlassSurface';
 import { ManeuverArrowIcon } from '../components/ManeuverArrowIcon';
-import { HdRoadLayers } from '../components/navigation/HdRoadLayers';
 import { NavHudOverlay } from '../components/navigation/NavHudOverlay';
 import {
   SpeedCameraAlertBanner,
@@ -119,6 +114,27 @@ import { haversineKm } from '../services/api';
 
 const GOBA_MASCOT = require('../assets/icon-small.png');
 
+const Marker: React.FC<{
+  id?: string;
+  lngLat: [number, number];
+  anchor?: 'center' | 'bottom';
+  onPress?: () => void;
+  children?: React.ReactNode;
+}> = ({ id, lngLat, anchor = 'center', onPress, children }) => (
+  <RNMarker
+    identifier={id}
+    coordinate={{ latitude: lngLat[1], longitude: lngLat[0] }}
+    anchor={anchor === 'bottom' ? { x: 0.5, y: 1 } : { x: 0.5, y: 0.5 }}
+    tracksViewChanges={false}
+    onPress={(e) => {
+      e.stopPropagation?.();
+      onPress?.();
+    }}
+  >
+    {children}
+  </RNMarker>
+);
+
 const VIEWPORT_POI_STYLE: Record<string, { icon: string; color: string }> = {
   attraction: { icon: 'star', color: '#EC4899' },
   scenic: { icon: 'image', color: '#10B981' },
@@ -193,8 +209,51 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   onTabBarVisibilityChange,
   onClose,
 }) => {
-  const mapRef = useRef<MapRef>(null);
-  const cameraRef = useRef<CameraRef>(null);
+  const mapRef = useRef<MapView>(null);
+  const cameraRef = useMemo(
+    () => ({
+      current: {
+        easeTo: (opts: {
+          center?: [number, number];
+          zoom?: number;
+          pitch?: number;
+          bearing?: number;
+          padding?: any;
+          duration?: number;
+          easing?: string;
+        }) => {
+          const cam: any = {};
+          if (opts.center) {
+            cam.center = { latitude: opts.center[1], longitude: opts.center[0] };
+          }
+          if (typeof opts.zoom === 'number') {
+            cam.zoom = opts.zoom;
+            cam.altitude = Math.max(120, Math.round(48000000 / Math.pow(2, opts.zoom)));
+          }
+          if (typeof opts.pitch === 'number') cam.pitch = opts.pitch;
+          if (typeof opts.bearing === 'number') cam.heading = opts.bearing;
+          mapRef.current?.animateCamera(cam, { duration: opts.duration ?? 400 });
+        },
+        fitBounds: (
+          bounds: [number, number, number, number],
+          opts?: { padding?: any; pitch?: number; bearing?: number; duration?: number }
+        ) => {
+          const [west, south, east, north] = bounds;
+          mapRef.current?.fitToCoordinates(
+            [
+              { latitude: south, longitude: west },
+              { latitude: north, longitude: east },
+            ],
+            {
+              edgePadding: opts?.padding || { top: 140, right: 50, bottom: 260, left: 50 },
+              animated: (opts?.duration ?? 400) > 0,
+            }
+          );
+        },
+      },
+    }),
+    []
+  );
   const searchInputRef = useRef<any>(null);
 
   const nav = useNavigationState(initialCenter);
@@ -442,17 +501,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     [nav.favoritePlaces]
   );
 
-  const mapLibreTrackMode: TrackUserLocation | undefined = useMemo(() => {
-    if (uiState === 'navigation' || nav.isSimulating) return undefined;
-    if (nav.followMode === 'follow') return 'default';
-    if (nav.followMode === 'heading') return 'heading';
-    if (nav.followMode === 'course') return 'course';
-    return undefined;
-  }, [nav.followMode, nav.isSimulating, uiState]);
-
-  const { passedGeoJSON, remainingGeoJSON } = useMemo(() => {
+  const { passedCoords, remainingCoords } = useMemo(() => {
     if (!nav.route || nav.route.coordinates.length < 2) {
-      return { passedGeoJSON: null, remainingGeoJSON: null };
+      return { passedCoords: null, remainingCoords: null };
     }
     if (isActiveNav && nav.progress) {
       const { passed, remaining } = splitRouteCoords(
@@ -461,49 +512,19 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         nav.progress.nearestShapeIndex
       );
       return {
-        passedGeoJSON:
+        passedCoords:
           passed.length >= 2
-            ? ({
-                type: 'FeatureCollection',
-                features: [
-                  {
-                    type: 'Feature',
-                    properties: {},
-                    geometry: { type: 'LineString', coordinates: passed },
-                  },
-                ],
-              } as GeoJSON.FeatureCollection)
+            ? passed.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))
             : null,
-        remainingGeoJSON:
+        remainingCoords:
           remaining.length >= 2
-            ? ({
-                type: 'FeatureCollection',
-                features: [
-                  {
-                    type: 'Feature',
-                    properties: {},
-                    geometry: { type: 'LineString', coordinates: remaining },
-                  },
-                ],
-              } as GeoJSON.FeatureCollection)
+            ? remaining.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))
             : null,
       };
     }
     return {
-      passedGeoJSON: null,
-      remainingGeoJSON: {
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: { vehicleType: nav.route.vehicleType },
-            geometry: {
-              type: 'LineString',
-              coordinates: nav.route.coordinates,
-            },
-          },
-        ],
-      } as GeoJSON.FeatureCollection,
+      passedCoords: null,
+      remainingCoords: nav.route.coordinates.map(([lon, lat]) => ({ latitude: lat, longitude: lon })),
     };
   }, [nav.route, isActiveNav, nav.progress?.snappedCoord?.[0], nav.progress?.snappedCoord?.[1]]);
 
@@ -1322,12 +1343,12 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   const handleMapTapInspect = useCallback(
     async (event: any) => {
       if (uiState !== 'browse' || showSettingsPanel) return;
-      // 阻擋 iOS MapLibre 點擊 Marker 後同步冒泡觸發的 Map onPress（修復點擊 7-11 卻跳出底層社區大樓的問題）
       if (Date.now() - lastMarkerTapTsRef.current < 480) return;
-      const lngLat = event?.nativeEvent?.lngLat;
-      if (!Array.isArray(lngLat) || lngLat.length < 2) return;
+      const coord = event?.nativeEvent?.coordinate;
+      if (!coord || typeof coord.latitude !== 'number' || typeof coord.longitude !== 'number') return;
       Keyboard.dismiss();
-      const [lon, lat] = lngLat;
+      const lat = Number(coord.latitude);
+      const lon = Number(coord.longitude);
 
       // 若點擊位置正好落在已顯示的 POI Marker 22m 內，優先選取可見 POI 而非底圖反查
       const hitPins = nearbyPins.filter((p) => haversineKm(lat, lon, p.lat, p.lon) <= 0.022);
@@ -1813,109 +1834,78 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
   return (
     <View style={[styles.root, isNight && { backgroundColor: '#0F172A' }]}>
-      {/* ==================== MapLibre 台灣繁體中文向量底圖 ==================== */}
-      <Map
+      {/* ==================== Apple Maps 原生地圖底圖（iOS 內建 MKMapView / Android Google Maps） ==================== */}
+      <MapView
         ref={mapRef}
         style={styles.map}
-        mapStyle={effectiveStyleUrl}
-        touchRotate
-        touchPitch
-        touchZoom
-        dragPan
-        compass
-        compassPosition={{ top: uiState === 'navigation' ? 195 : 140, left: 16 }}
-        attributionPosition={{ bottom: 6, left: 10 }}
+        provider={Platform.OS === 'ios' ? PROVIDER_DEFAULT : PROVIDER_GOOGLE}
+        userInterfaceStyle={isNight ? 'dark' : 'light'}
+        showsUserLocation={nav.gpsPermission === 'granted' && uiState !== 'navigation'}
+        showsMyLocationButton={false}
+        showsCompass
+        showsTraffic
+        showsBuildings
+        showsPointsOfInterests
+        rotateEnabled
+        pitchEnabled
+        scrollEnabled
+        zoomEnabled
+        initialRegion={{
+          latitude: nav.effectiveOrigin.lat,
+          longitude: nav.effectiveOrigin.lon,
+          latitudeDelta: 0.025,
+          longitudeDelta: 0.025,
+        }}
         onPress={handleMapTapInspect}
         onLongPress={handleMapTapInspect}
-        onDidFinishLoadingMap={() => {
+        onMapReady={() => {
           if (mapFirstLoadMs === null) {
             setMapFirstLoadMs(Date.now() - mapMountTsRef.current);
           }
         }}
-        onDidFailLoadingMap={() => {
-          recordNavDiagnostic('map_style_fallback', 'STYLE_LOAD_FAIL');
-          if (!useFallbackStyle) setUseFallbackStyle(true);
-        }}
-        onRegionDidChange={(e) => {
-          if (typeof e?.nativeEvent?.zoom === 'number') {
-            // 量化至 0.5 級距更新，避免雙指縮放過程中頻繁觸發整個 React 畫面重繪
-            const quantizedZoom = Math.round(e.nativeEvent.zoom * 2) / 2;
-            setZoomLevel((prev) => (prev === quantizedZoom ? prev : quantizedZoom));
-          }
-          if (e?.nativeEvent?.userInteraction) {
-            // 防止程式自動更新 3D 座艙鏡頭時誤判為手勢拖曳而跳出車頭視角
+        onRegionChangeComplete={(region: Region, details?: { isGesture?: boolean }) => {
+          const calcZoom = Math.log2(360 / Math.max(0.0002, region.longitudeDelta));
+          const quantizedZoom = Math.round(calcZoom * 2) / 2;
+          setZoomLevel((prev) => (prev === quantizedZoom ? prev : quantizedZoom));
+
+          const isGesture = details?.isGesture !== false;
+          if (isGesture) {
             const isProgrammaticCockpitPush =
-              uiState === 'navigation' && Date.now() - lastCameraPushRef.current < 340;
+              uiState === 'navigation' && Date.now() - lastCameraPushRef.current < 400;
             if (!isProgrammaticCockpitPush && nav.followMode !== 'free') {
               nav.setFollowMode('free');
             }
-            const center = e?.nativeEvent?.center;
-            if (Array.isArray(center) && center.length >= 2) {
-              const moved: Coordinate = { lat: Number(center[1]), lon: Number(center[0]) };
-              setMapMovedCenter((prev) => {
-                if (prev && haversineKm(prev.lat, prev.lon, moved.lat, moved.lon) < 0.12) {
-                  return prev;
-                }
-                return moved;
-              });
-              if (
-                uiState === 'browse' &&
-                (activePoiCat || nearbyPins.length > 0) &&
-                haversineKm(
-                  nav.effectiveOrigin.lat,
-                  nav.effectiveOrigin.lon,
-                  moved.lat,
-                  moved.lon
-                ) > 0.5
-              ) {
-                setShowSearchAreaBtn(true);
+            const moved: Coordinate = { lat: region.latitude, lon: region.longitude };
+            setMapMovedCenter((prev) => {
+              if (prev && haversineKm(prev.lat, prev.lon, moved.lat, moved.lon) < 0.12) {
+                return prev;
               }
+              return moved;
+            });
+            if (
+              uiState === 'browse' &&
+              (activePoiCat || nearbyPins.length > 0) &&
+              haversineKm(
+                nav.effectiveOrigin.lat,
+                nav.effectiveOrigin.lon,
+                moved.lat,
+                moved.lon
+              ) > 0.5
+            ) {
+              setShowSearchAreaBtn(true);
             }
           }
         }}
       >
-        <Camera
-          ref={cameraRef}
-          initialViewState={{
-            center: [nav.effectiveOrigin.lon, nav.effectiveOrigin.lat],
-            zoom: 14.5,
-            pitch: 0,
-            bearing: 0,
-          }}
-          trackUserLocation={mapLibreTrackMode}
-          onTrackUserLocationChange={(e) => {
-            if (!e?.nativeEvent?.trackUserLocation && nav.followMode !== 'free') {
-              nav.setFollowMode('free');
-            }
-          }}
-        />
-
-        {nav.gpsPermission === 'granted' && uiState !== 'navigation' && (
-          <UserLocation animated accuracy heading />
-        )}
-
-        {/* ==================== 高精度道路面積、3D 高架橋、分隔島與車道標線（React.memo 隔離重繪） ==================== */}
-        <HdRoadLayers
-          hdDetailActive={hdDetailActive}
-          hdRoads={hdRoads}
-          isNight={isNight}
-          liveTrafficGeoJSON={liveTrafficGeoJSON}
-        />
-
         {/* 已行駛路線（灰化） */}
-        {passedGeoJSON && (
-          <GeoJSONSource id="goba-route-passed-source" data={passedGeoJSON}>
-            <Layer
-              id="goba-route-passed-line"
-              type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': '#94A3B8',
-                'line-width': 7,
-                'line-opacity': 0.68,
-              }}
-            />
-          </GeoJSONSource>
+        {passedCoords && (
+          <Polyline
+            coordinates={passedCoords}
+            strokeColor="#94A3B8"
+            strokeWidth={7}
+            lineCap="round"
+            lineJoin="round"
+          />
         )}
 
         {/* 備選路線預覽線（僅在路線預覽階段顯示未選中的替代路徑） */}
@@ -1924,58 +1914,35 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             const altIdx = idx + 1;
             if (nav.selectedAltIndex === altIdx || alt.coordinates.length < 2) return null;
             return (
-              <GeoJSONSource
+              <Polyline
                 key={`alt-route-${altIdx}`}
-                id={`goba-alt-route-source-${altIdx}`}
-                data={{
-                  type: 'FeatureCollection',
-                  features: [
-                    {
-                      type: 'Feature',
-                      properties: {},
-                      geometry: { type: 'LineString', coordinates: alt.coordinates },
-                    },
-                  ],
-                }}
-              >
-                <Layer
-                  id={`goba-alt-route-line-${altIdx}`}
-                  type="line"
-                  layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-                  paint={{
-                    'line-color': isNight ? '#64748B' : '#94A3B8',
-                    'line-width': 6,
-                    'line-opacity': 0.55,
-                  }}
-                />
-              </GeoJSONSource>
+                coordinates={alt.coordinates.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))}
+                strokeColor={isNight ? '#64748B' : '#94A3B8'}
+                strokeWidth={6}
+                lineCap="round"
+                lineJoin="round"
+              />
             );
           })}
 
         {/* 前方剩餘路線（一般/夜間地圖使用高對比綠色，GOBA 粉主題使用品牌粉紅色） */}
-        {remainingGeoJSON && (
-          <GeoJSONSource id="goba-route-source" data={remainingGeoJSON}>
-            <Layer
-              id="goba-route-casing"
-              type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': isPinkTheme ? '#9D174D' : '#14532D',
-                'line-width': uiState === 'navigation' ? 14 : 11,
-                'line-opacity': 0.92,
-              }}
+        {remainingCoords && (
+          <>
+            <Polyline
+              coordinates={remainingCoords}
+              strokeColor={isPinkTheme ? '#9D174D' : '#14532D'}
+              strokeWidth={uiState === 'navigation' ? 13 : 10}
+              lineCap="round"
+              lineJoin="round"
             />
-            <Layer
-              id="goba-route-line"
-              type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': isPinkTheme ? '#EC4899' : '#16A34A',
-                'line-width': uiState === 'navigation' ? 9 : 6.5,
-                'line-opacity': 1,
-              }}
+            <Polyline
+              coordinates={remainingCoords}
+              strokeColor={isPinkTheme ? '#EC4899' : '#16A34A'}
+              strokeWidth={uiState === 'navigation' ? 8.5 : 6}
+              lineCap="round"
+              lineJoin="round"
             />
-          </GeoJSONSource>
+          </>
         )}
 
         {/* 車隊隊友即時位置標記（僅顯示已開啟位置共享的成員） */}
@@ -2473,7 +2440,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             </View>
           </Marker>
         )}
-      </Map>
+      </MapView>
 
       {/* 測速預警全螢幕外框紅色閃爍提示（不遮擋地圖畫面） */}
       {shendunEnabled && uiState !== 'search' && activeCameraAlert && (
@@ -5345,26 +5312,24 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 backgroundColor: '#E5E7EB',
               }}
             >
-              <Map
+              <MapView
                 style={{ flex: 1 }}
-                mapStyle={effectiveStyleUrl}
+                provider={Platform.OS === 'ios' ? PROVIDER_DEFAULT : PROVIDER_GOOGLE}
+                region={{
+                  latitude: feedbackLat ?? nav.effectiveOrigin.lat,
+                  longitude: feedbackLon ?? nav.effectiveOrigin.lon,
+                  latitudeDelta: feedbackLat !== null ? 0.008 : 0.04,
+                  longitudeDelta: feedbackLat !== null ? 0.008 : 0.04,
+                }}
                 onPress={(e: any) => {
-                  const ll = e?.nativeEvent?.lngLat;
-                  if (Array.isArray(ll) && ll.length >= 2) {
-                    setFeedbackLon(Number(Number(ll[0]).toFixed(6)));
-                    setFeedbackLat(Number(Number(ll[1]).toFixed(6)));
+                  const c = e?.nativeEvent?.coordinate;
+                  if (c && typeof c.latitude === 'number' && typeof c.longitude === 'number') {
+                    setFeedbackLon(Number(Number(c.longitude).toFixed(6)));
+                    setFeedbackLat(Number(Number(c.latitude).toFixed(6)));
                     setFeedbackManualPin(true);
                   }
                 }}
               >
-                <Camera
-                  center={[
-                    feedbackLon ?? nav.effectiveOrigin.lon,
-                    feedbackLat ?? nav.effectiveOrigin.lat,
-                  ]}
-                  zoom={feedbackLat !== null ? 16.5 : 13.5}
-                  duration={350}
-                />
                 {feedbackLat !== null && feedbackLon !== null && (
                   <Marker
                     id="goba-feedback-preview-pin"
@@ -5382,7 +5347,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     </View>
                   </Marker>
                 )}
-              </Map>
+              </MapView>
               <View
                 style={{
                   position: 'absolute',
