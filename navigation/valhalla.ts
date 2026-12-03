@@ -1,4 +1,5 @@
-import { API_BASE, fetchWithTimeout } from '../services/api';
+import { API_BASE, fetchWithTimeout, haversineKm } from '../services/api';
+import { searchAppleMapsNative } from '../modules/apple-map-search';
 import {
   Coordinate,
   HdRoadsPayload,
@@ -169,26 +170,62 @@ export async function searchUnifiedPlaces(
   if (options?.radiusKm) qs.set('radius_km', String(options.radiusKm));
   if (options?.limit) qs.set('limit', String(options.limit));
 
+  const refLat = options?.gpsCenter?.lat ?? options?.mapCenter?.lat ?? 25.033;
+  const refLon = options?.gpsCenter?.lon ?? options?.mapCenter?.lon ?? 121.5654;
+
   const t0 = Date.now();
   mapApiPerfCounters.apiRequests += 1;
   const timer = setTimeout(() => controller.abort(), 9000);
   try {
-    const res = await fetch(`${API_BASE}/api/maps/search?${qs.toString()}`, {
+    const applePromise = !options?.category
+      ? searchAppleMapsNative(q, refLat, refLon)
+      : Promise.resolve([]);
+    const backendPromise = fetch(`${API_BASE}/api/maps/search?${qs.toString()}`, {
       signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`搜尋服務回應異常 (HTTP ${res.status})`);
+    }).then(async (res) => {
+      if (!res.ok) return null;
+      return res.json();
+    }).catch(() => null);
+
+    const [appleRaw, json] = await Promise.all([applePromise, backendPromise]);
+    const backendPlaces = Array.isArray(json?.places) ? json.places.map(mapRawPlaceToSearchPlace) : [];
+    const applePlaces: SearchPlace[] = appleRaw.map((a) => ({
+      id: a.id,
+      placeId: a.id,
+      name: a.name,
+      address: a.address,
+      city: a.city || undefined,
+      district: a.district || undefined,
+      lat: a.lat,
+      lon: a.lon,
+      navLat: a.lat,
+      navLon: a.lon,
+      category: a.category,
+      phone: a.phone || undefined,
+      source: 'apple_maps',
+      verificationStatus: 'verified',
+      distanceKm: haversineKm(refLat, refLon, a.lat, a.lon),
+    }));
+
+    // 合併 Apple Maps 原生搜尋與 GOBA 後端搜尋（依名稱＋60m 去重，Apple Maps 結果優先）
+    const merged: SearchPlace[] = [...applePlaces];
+    for (const bp of backendPlaces) {
+      const dup = merged.some(
+        (m) =>
+          m.name.toLowerCase() === bp.name.toLowerCase() ||
+          haversineKm(m.lat, m.lon, bp.lat, bp.lon) < 0.06
+      );
+      if (!dup) merged.push(bp);
     }
-    const json = await res.json();
-    const places = Array.isArray(json.places) ? json.places.map(mapRawPlaceToSearchPlace) : [];
+
     const elapsed = Date.now() - t0;
     mapApiPerfCounters.lastSearchLatencyMs = elapsed;
     const out: UnifiedSearchResponse = {
-      places,
-      searchBasis: String(json.search_basis || '目前位置'),
-      appliedRadiusKm: typeof json.applied_radius_km === 'number' ? json.applied_radius_km : null,
+      places: merged,
+      searchBasis: applePlaces.length > 0 ? 'Apple 地圖 + 目前 GPS 位置' : String(json?.search_basis || '目前位置'),
+      appliedRadiusKm: typeof json?.applied_radius_km === 'number' ? json.applied_radius_km : null,
       latencyMs: elapsed,
-      cached: Boolean(json.cached),
+      cached: Boolean(json?.cached),
     };
     if (searchClientCache.size > 80) searchClientCache.clear();
     searchClientCache.set(cacheKey, { ts: Date.now(), data: out });
