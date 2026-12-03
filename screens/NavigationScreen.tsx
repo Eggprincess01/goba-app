@@ -1858,6 +1858,25 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         }}
         onPress={handleMapTapInspect}
         onLongPress={handleMapTapInspect}
+        onPoiClick={(e: any) => {
+          const poi = e?.nativeEvent;
+          if (!poi?.coordinate || !poi?.name) return;
+          lastMarkerTapTsRef.current = Date.now();
+          Keyboard.dismiss();
+          setSelectedTransitStop(null);
+          setSelectedYouBike(null);
+          setCategoryListOpen(false);
+          nav.setInspectedPlace({
+            id: poi.placeId ? `apple-${poi.placeId}` : `apple-${poi.coordinate.latitude.toFixed(5)}-${poi.coordinate.longitude.toFixed(5)}`,
+            placeId: poi.placeId || undefined,
+            name: String(poi.name).replace(/\n/g, ' ').trim(),
+            address: 'Apple 地圖地標',
+            lat: Number(poi.coordinate.latitude),
+            lon: Number(poi.coordinate.longitude),
+            source: 'apple_maps_poi',
+          });
+          setSheetCollapsed(false);
+        }}
         onMapReady={() => {
           if (mapFirstLoadMs === null) {
             setMapFirstLoadMs(Date.now() - mapMountTsRef.current);
@@ -2274,8 +2293,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             );
           })}
 
-        {/* GOBA 自建台灣 POI 地標層（Apple Maps 簡潔圓點 + 描邊文字風格，支援點擊查看詳情與導航） */}
-        {uiState === 'browse' &&
+        {/* GOBA 自建台灣 POI 地標層已由 Apple Maps 原生地標 (showsPointsOfInterests) 取代，避免重複遮擋 */}
+        {false &&
+          uiState === 'browse' &&
           !activePoiCat &&
           zoomLevel >= 13.8 &&
           viewportPois.slice(0, 24).map((poi) => {

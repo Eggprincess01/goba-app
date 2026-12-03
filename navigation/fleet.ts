@@ -102,9 +102,30 @@ async function audioUriToBase64(uri: string): Promise<string> {
 }
 
 async function setFleetAudioMode(mode: 'record' | 'duck_play' | 'mix'): Promise<void> {
+  if (mode === 'record') {
+    try {
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        shouldPlayInBackground: true,
+        interruptionMode: 'duckOthers',
+      });
+      return;
+    } catch {
+      try {
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+        });
+      } catch {
+        // ignore on unsupported devices
+      }
+      return;
+    }
+  }
   try {
     await setAudioModeAsync({
-      allowsRecording: mode === 'record',
+      allowsRecording: false,
       playsInSilentMode: true,
       shouldPlayInBackground: true,
       interruptionMode: mode === 'duck_play' ? 'duckOthers' : 'mixWithOthers',
@@ -316,7 +337,14 @@ export function useFleetMode(options: {
       while (!cancelled) {
         try {
           await setFleetAudioMode('record');
-          await audioRecorder.prepareToRecordAsync();
+          try {
+            await audioRecorder.prepareToRecordAsync();
+          } catch {
+            // iOS AVAudioSession 若剛被語音或系統切換，退回基本錄音設定並重試一次
+            await new Promise((res) => setTimeout(res, 350));
+            await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }).catch(() => {});
+            await audioRecorder.prepareToRecordAsync();
+          }
           if (cancelled) break;
           audioRecorder.record();
           isRecActiveRef.current = true;
