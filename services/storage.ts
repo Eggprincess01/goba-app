@@ -88,18 +88,32 @@ export interface LocalBootstrapState {
 }
 
 export async function loadLocalState(): Promise<LocalBootstrapState> {
-  const [token, savedUser, savedRegion, savedPrefs, savedV1, savedV2, savedRefuels, savedMaints, savedTs] =
-    await Promise.all([
-      getSecureToken(),
-      AsyncStorage.getItem(STORAGE_KEYS.USER),
-      AsyncStorage.getItem(STORAGE_KEYS.REGION),
-      AsyncStorage.getItem(STORAGE_KEYS.PREFS),
-      AsyncStorage.getItem(STORAGE_KEYS.VEHICLES),
-      AsyncStorage.getItem(STORAGE_KEYS.VEHICLES_LEGACY_V2),
-      AsyncStorage.getItem(STORAGE_KEYS.REFUELS),
-      AsyncStorage.getItem(STORAGE_KEYS.MAINTS),
-      AsyncStorage.getItem(STORAGE_KEYS.UPDATED_AT),
-    ]);
+  let token: string | null = null;
+  let savedUser: string | null = null;
+  let savedRegion: string | null = null;
+  let savedPrefs: string | null = null;
+  let savedV1: string | null = null;
+  let savedV2: string | null = null;
+  let savedRefuels: string | null = null;
+  let savedMaints: string | null = null;
+  let savedTs: string | null = null;
+
+  try {
+    [token, savedUser, savedRegion, savedPrefs, savedV1, savedV2, savedRefuels, savedMaints, savedTs] =
+      await Promise.all([
+        getSecureToken().catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.USER).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.REGION).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.PREFS).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.VEHICLES).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.VEHICLES_LEGACY_V2).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.REFUELS).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.MAINTS).catch(() => null),
+        AsyncStorage.getItem(STORAGE_KEYS.UPDATED_AT).catch(() => null),
+      ]);
+  } catch {
+    // fallback to defaults
+  }
 
   let region: RegionInfo = TAIWAN_REGIONS[3];
   if (savedRegion) {
@@ -133,12 +147,20 @@ export async function loadLocalState(): Promise<LocalBootstrapState> {
   const rawV = savedV1 || savedV2;
   if (rawV) {
     try {
-      vehicles = JSON.parse(rawV).map((v: any) => ({
-        ...v,
-        manufactureYM: v.manufactureYM || '',
-        lastInspectionDate: v.lastInspectionDate || '',
-        insuranceExpiry: v.insuranceExpiry || '',
-      }));
+      const parsedV = JSON.parse(rawV);
+      if (Array.isArray(parsedV)) {
+        vehicles = parsedV
+          .filter((v: any) => v && typeof v === 'object')
+          .map((v: any) => ({
+            ...v,
+            mileage: Number.isFinite(Number(v.mileage)) ? Number(v.mileage) : 0,
+            nextMaintKm: Number.isFinite(Number(v.nextMaintKm)) ? Number(v.nextMaintKm) : 5000,
+            avgFuel: Number.isFinite(Number(v.avgFuel)) ? Number(v.avgFuel) : 0,
+            manufactureYM: v.manufactureYM || '',
+            lastInspectionDate: v.lastInspectionDate || '',
+            insuranceExpiry: v.insuranceExpiry || '',
+          }));
+      }
     } catch {
       vehicles = [];
     }
@@ -147,7 +169,8 @@ export async function loadLocalState(): Promise<LocalBootstrapState> {
   let refuelLogs: RefuelLog[] = [];
   if (savedRefuels) {
     try {
-      refuelLogs = JSON.parse(savedRefuels);
+      const parsedR = JSON.parse(savedRefuels);
+      if (Array.isArray(parsedR)) refuelLogs = parsedR;
     } catch {
       refuelLogs = [];
     }
@@ -156,7 +179,8 @@ export async function loadLocalState(): Promise<LocalBootstrapState> {
   let maintLogs: MaintLog[] = [];
   if (savedMaints) {
     try {
-      maintLogs = JSON.parse(savedMaints);
+      const parsedM = JSON.parse(savedMaints);
+      if (Array.isArray(parsedM)) maintLogs = parsedM;
     } catch {
       maintLogs = [];
     }

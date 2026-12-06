@@ -131,9 +131,10 @@ export default function App() {
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const localUpdatedAtRef = useRef<number>(0);
 
-  // 內建 GOBA Maps (MapLibre) 首次開啟後常駐保留（切分頁只隱藏不重新載入）
+  // 內建 GOBA Maps (Apple Maps) 首次開啟後常駐保留（切分頁只隱藏不重新載入）
   const [hasOpenedMapTab, setHasOpenedMapTab] = useState(false);
   const [mapTabBarVisible, setMapTabBarVisible] = useState(true);
+  const [quickMapCategoryReq, setQuickMapCategoryReq] = useState<{ category: 'traffic' | 'parking'; nonce: number } | null>(null);
   useEffect(() => {
     if (activeTab === 'map' && !hasOpenedMapTab) {
       setHasOpenedMapTab(true);
@@ -299,12 +300,33 @@ export default function App() {
       try {
         const cloud = await fetchCloudGarage(token);
         if (cloud.exists && cloud.data && cloud.updated_at > localTs) {
-          const cv = Array.isArray(cloud.data.vehicles) ? cloud.data.vehicles : [];
+          const cv = Array.isArray(cloud.data.vehicles)
+            ? cloud.data.vehicles
+                .filter((v: any) => v && typeof v === 'object')
+                .map((v: any) => ({
+                  ...v,
+                  mileage: Number.isFinite(Number(v.mileage)) ? Number(v.mileage) : 0,
+                  nextMaintKm: Number.isFinite(Number(v.nextMaintKm)) ? Number(v.nextMaintKm) : 5000,
+                  avgFuel: Number.isFinite(Number(v.avgFuel)) ? Number(v.avgFuel) : 0,
+                  manufactureYM: v.manufactureYM || '',
+                  lastInspectionDate: v.lastInspectionDate || '',
+                  insuranceExpiry: v.insuranceExpiry || '',
+                }))
+            : [];
           const cr = Array.isArray(cloud.data.refuelLogs) ? cloud.data.refuelLogs : [];
           const cm = Array.isArray(cloud.data.maintLogs) ? cloud.data.maintLogs : [];
           setVehicles(cv);
           setRefuelLogs(cr);
           setMaintLogs(cm);
+          if (cloud.data.prefs && typeof cloud.data.prefs === 'object') {
+            const restoredPrefs = { ...DEFAULT_PREFS, ...cloud.data.prefs };
+            setPrefs(restoredPrefs);
+            saveLocalPrefs(restoredPrefs).catch(() => {});
+          }
+          if (cloud.data.region && typeof cloud.data.region.lat === 'number') {
+            setRegion(cloud.data.region);
+            saveLocalRegion(cloud.data.region).catch(() => {});
+          }
           await Promise.all([
             saveLocalVehicles(cv),
             saveLocalRefuels(cr),
@@ -408,11 +430,13 @@ export default function App() {
 
   // -------------------- Deep Link 登入回調（#1 先向後端驗證 token 再存儲，#2 去重防重複彈窗） --------------------
   const handledAuthUrlsRef = useRef<Set<string>>(new Set());
+  const latestAuthSyncStateRef = useRef({ vehicles, refuelLogs, maintLogs, prefs, region });
+  latestAuthSyncStateRef.current = { vehicles, refuelLogs, maintLogs, prefs, region };
+
   const handleAuthCallbackUrl = useCallback(
     async (url: string) => {
       if (!url || !url.startsWith('goba://')) return;
       if (handledAuthUrlsRef.current.has(url)) return;
-      handledAuthUrlsRef.current.add(url);
 
       const tokenMatch = url.match(/[?&]token=([^&]+)/);
       const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
@@ -425,28 +449,32 @@ export default function App() {
         return;
       }
 
+      handledAuthUrlsRef.current.add(url);
       await setSecureToken(token);
+      const cur = latestAuthSyncStateRef.current;
       const profile = await syncBackendAccount(
         token,
-        vehicles,
-        refuelLogs,
-        maintLogs,
-        prefs,
-        region,
+        cur.vehicles,
+        cur.refuelLogs,
+        cur.maintLogs,
+        cur.prefs,
+        cur.region,
         localUpdatedAtRef.current
       );
       if (profile) {
         Alert.alert('登入成功 🎉', `歡迎回來，${profile.name}！`);
       }
     },
-    [syncBackendAccount, vehicles, refuelLogs, maintLogs, prefs, region]
+    [syncBackendAccount]
   );
 
   useEffect(() => {
     const sub = Linking.addEventListener('url', ({ url }) => handleAuthCallbackUrl(url));
-    Linking.getInitialURL().then((url) => {
-      if (url) handleAuthCallbackUrl(url);
-    });
+    Linking.getInitialURL()
+      .then((url) => {
+        if (url) handleAuthCallbackUrl(url);
+      })
+      .catch(() => {});
     return () => sub.remove();
   }, [handleAuthCallbackUrl]);
 
@@ -680,8 +708,8 @@ export default function App() {
     const paidAmt = !isNaN(discAmt) && discAmt > 0 ? discAmt : origAmt;
     const odo = parseInt(refuelKm, 10);
 
-    if (!liters || !origAmt || !odo) {
-      Alert.alert('提醒', '請完整填寫公升數（或原價金額）與當前里程！');
+    if (!Number.isFinite(liters) || liters <= 0 || !Number.isFinite(origAmt) || origAmt <= 0 || isNaN(odo) || odo < 0) {
+      Alert.alert('提醒', '請填寫正確的公升數（> 0）、原價金額（> 0）與當前里程（>= 0）！');
       return;
     }
     Keyboard.dismiss();
@@ -746,7 +774,7 @@ export default function App() {
       Alert.alert('提醒', '請輸入保養或維修項目名稱！');
       return;
     }
-    const c = parseFloat(costToAdd !== undefined ? costToAdd : maintCustomCost) || 0;
+    const c = Math.max(0, parseFloat(costToAdd !== undefined ? costToAdd : maintCustomCost) || 0);
     setMaintDraftItems((prev) => [...prev, { id: `${Date.now()}-${Math.random()}`, name: nm, cost: c }]);
     if (nameToAdd === undefined) {
       setMaintCustomName('');
@@ -755,7 +783,7 @@ export default function App() {
   };
 
   const updateMaintItemCost = (id: string, val: string) => {
-    const c = parseFloat(val) || 0;
+    const c = Math.max(0, parseFloat(val) || 0);
     setMaintDraftItems((prev) => prev.map((it) => (it.id === id ? { ...it, cost: c } : it)));
   };
 
@@ -873,17 +901,17 @@ export default function App() {
       return;
     }
     try {
-      const ok = await addUserFavorite(
+      const res = await addUserFavorite(
         sessionToken,
         item.plate_number,
         selectedCarType.apiValue,
         item.motor_vehicles_office
       );
-      if (ok) {
+      if (res.ok) {
         Alert.alert('收藏成功 ❤️', `已將【${item.plate_number}】加入您的收藏清單！`);
         syncBackendAccount(sessionToken, vehicles, refuelLogs, maintLogs, prefs, region, localUpdatedAtRef.current);
       } else {
-        Alert.alert('提示', '此車牌可能已在您的收藏清單中。');
+        Alert.alert('提示', res.message || '此車牌可能已在您的收藏清單中。');
       }
     } catch (err) {
       Alert.alert('收藏失敗', getReadableError(err));
@@ -953,6 +981,7 @@ export default function App() {
             initialCenter={{ lat: region.lat, lon: region.lon }}
             embeddedInTab
             openFleetTrigger={openFleetTrigger}
+            quickCategoryRequest={quickMapCategoryReq}
             weatherTemp={weather?.temp ?? null}
             onTabBarVisibilityChange={setMapTabBarVisible}
             onClose={() => setActiveTab('home')}
@@ -1033,7 +1062,10 @@ export default function App() {
                 onRefresh={onPullRefresh}
                 onOpenRegionModal={() => setRegionModalVisible(true)}
                 onSelectTab={setActiveTab}
-                onOpenMapWithCategory={() => {
+                onOpenMapWithCategory={(cat) => {
+                  if (cat === 'traffic' || cat === 'parking') {
+                    setQuickMapCategoryReq({ category: cat, nonce: Date.now() });
+                  }
                   setActiveTab('map');
                 }}
                 onOpenExamModal={openExamRadarModal}
@@ -1175,7 +1207,7 @@ export default function App() {
         )}
 
         {/* ==================== 地區與 GPS 定位 Modal ==================== */}
-        <Modal visible={regionModalVisible} transparent animationType="slide">
+        <Modal visible={regionModalVisible} transparent animationType="slide" onRequestClose={() => setRegionModalVisible(false)}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
             <BlurView intensity={45} tint="dark" style={StyleSheet.absoluteFill} />
             <BlurView intensity={95} tint="light" style={[styles.modalGlassSheet, { maxHeight: '82%' }]}>
@@ -1226,7 +1258,7 @@ export default function App() {
         </Modal>
 
         {/* ==================== 帳戶資訊設定 Modal ==================== */}
-        <Modal visible={accountSettingsVisible} transparent animationType="slide">
+        <Modal visible={accountSettingsVisible} transparent animationType="slide" onRequestClose={() => setAccountSettingsVisible(false)}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
             <BlurView intensity={45} tint="dark" style={StyleSheet.absoluteFill} />
             <BlurView intensity={95} tint="light" style={[styles.modalGlassSheet, { maxHeight: '85%' }]}>

@@ -432,7 +432,9 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
             ? opts.originHeadingDeg
             : customOrigin && !opts?.originOverride
             ? null
-            : activeGps?.rawHeadingDeg ?? activeGps?.headingDeg ?? null;
+            : (activeGps?.speedMps ?? 0) >= 1.5
+            ? activeGps?.rawHeadingDeg ?? activeGps?.headingDeg ?? null
+            : null;
         const res = await fetchValhallaRoute({
           origin: usedOrigin,
           originHeadingDeg: usedHeading,
@@ -779,8 +781,9 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
           (activeGps.speedMps ?? 0) >= 4.0 &&
           (activeGps.accuracyMeters ?? 12) <= 25;
         if (
-          immediateLateralConfirm ||
-          offRouteHitsRef.current >= OFF_ROUTE_CONSECUTIVE_HITS
+          !rerouteOfflinePending &&
+          (immediateLateralConfirm ||
+            offRouteHitsRef.current >= OFF_ROUTE_CONSECUTIVE_HITS)
         ) {
           triggerOffRouteReroute(
             { lat: activeGps.lat, lon: activeGps.lon },
@@ -802,7 +805,7 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
         wrongWayHitsRef.current += 1;
         setCommandState('OFF_ROUTE');
         voiceAdapter.stop();
-        if (wrongWayHitsRef.current >= WRONG_WAY_CONSECUTIVE_HITS) {
+        if (!rerouteOfflinePending && wrongWayHitsRef.current >= WRONG_WAY_CONSECUTIVE_HITS) {
           triggerOffRouteReroute(
             { lat: activeGps.lat, lon: activeGps.lon },
             decisionHeading,
@@ -858,7 +861,8 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   }, [
     phase,
     activeGps,
-    route,
+    activeRoute,
+    voiceMode,
     isSimulating,
     rerouteOfflinePending,
     bgLocationAdapter,
@@ -868,7 +872,7 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   ]);
 
   const startNavigation = useCallback(async () => {
-    if (!route) return;
+    if (!activeRoute) return;
     if (simTimerRef.current) {
       clearInterval(simTimerRef.current);
       simTimerRef.current = null;
@@ -876,8 +880,12 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
     setIsSimulating(false);
     setSimGps(null);
     lastShapeIndexRef.current = 0;
+    lastActiveManeuverIdxRef.current = null;
+    lastDistanceToNextTurnRef.current = null;
     spokenKeysRef.current.clear();
     offRouteHitsRef.current = 0;
+    wrongWayHitsRef.current = 0;
+    offRouteFirstSeenTsRef.current = 0;
     setRerouteCount(0);
     setRerouteOfflinePending(false);
     setRecoverableSession(null);
@@ -898,9 +906,9 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
     const bgStarted = await bgLocationAdapter.start();
     setBgLocationActive(bgStarted);
 
-    const startStep = route.maneuvers[0];
-    const nextStep = route.maneuvers[1];
-    const mins = Math.max(1, Math.round(route.durationSec / 60));
+    const startStep = activeRoute.maneuvers[0];
+    const nextStep = activeRoute.maneuvers[1];
+    const mins = Math.max(1, Math.round(activeRoute.durationSec / 60));
     const initialDistM = Math.max(20, Math.round((startStep?.distanceKm || 0.2) * 1000));
     const distLabel = formatDistanceMetersZh(initialDistM);
     let firstPrompt = startStep?.instruction || '';
@@ -913,7 +921,7 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
         spokenKeysRef.current.add(`${nextStep.index}:advance`);
       }
     }
-    const startVoiceText = `開始導航，全程 ${route.distanceKm.toFixed(1)} 公里，預計 ${mins} 分鐘。${firstPrompt}`;
+    const startVoiceText = `開始導航，全程 ${activeRoute.distanceKm.toFixed(1)} 公里，預計 ${mins} 分鐘。${firstPrompt}`;
     setCommandState('FOLLOWING_ROUTE');
     voiceAdapter.speak(startVoiceText);
     pushVoiceLog({
@@ -925,7 +933,7 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
       text: startVoiceText,
     });
   }, [
-    route,
+    activeRoute,
     destination,
     vehicleType,
     avoidTolls,
@@ -947,33 +955,37 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   }, [phase, voiceAdapter]);
 
   const resumeNavigation = useCallback(() => {
-    if (phase !== 'paused' || !route) return;
+    if (phase !== 'paused' || !activeRoute) return;
     setPhase('navigating');
     setFollowMode('course');
-    const step = progress?.nextManeuver || route.maneuvers[0];
+    const step = progress?.nextManeuver || activeRoute.maneuvers[0];
     if (step) {
       voiceAdapter.speak(`繼續導航，${step.instruction}`);
     }
-  }, [phase, route, progress, voiceAdapter]);
+  }, [phase, activeRoute, progress, voiceAdapter]);
 
   const startSimulatedNavigation = useCallback(() => {
-    if (!route || route.coordinates.length < 2) return;
+    if (!activeRoute || activeRoute.coordinates.length < 2) return;
     if (simTimerRef.current) {
       clearInterval(simTimerRef.current);
       simTimerRef.current = null;
     }
     lastShapeIndexRef.current = 0;
+    lastActiveManeuverIdxRef.current = null;
+    lastDistanceToNextTurnRef.current = null;
     spokenKeysRef.current.clear();
     offRouteHitsRef.current = 0;
+    wrongWayHitsRef.current = 0;
+    offRouteFirstSeenTsRef.current = 0;
     setIsSimulating(true);
     setPhase('navigating');
     setFollowMode('course');
 
-    const coords = route.coordinates;
+    const coords = activeRoute.coordinates;
     const cumDist = buildCumulativeDistances(coords);
-    const profile = getVehicleProfile(route.vehicleType);
+    const profile = getVehicleProfile(activeRoute.vehicleType);
     const simSpeed = Math.max(profile.simSpeedMps * 1.8, 8);
-    const tickMs = 50;
+    const tickMs = 200;
     const metersPerTick = simSpeed * (tickMs / 1000);
     let traveledMeters = 0;
 
@@ -989,8 +1001,8 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
     });
 
     voiceAdapter.speak(
-      `開始${profile.label}模擬導航，全程 ${route.distanceKm.toFixed(1)} 公里。${
-        route.maneuvers[0]?.instruction || ''
+      `開始${profile.label}模擬導航，全程 ${activeRoute.distanceKm.toFixed(1)} 公里。${
+        activeRoute.maneuvers[1]?.instruction || activeRoute.maneuvers[0]?.instruction || ''
       }`
     );
 
@@ -1013,7 +1025,7 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
         simTimerRef.current = null;
       }
     }, tickMs);
-  }, [route, voiceAdapter]);
+  }, [activeRoute, voiceAdapter]);
 
   const stopNavigation = useCallback(() => {
     if (simTimerRef.current) {
@@ -1028,15 +1040,16 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
     setProgress(null);
     setRerouteOfflinePending(false);
     AsyncStorage.removeItem(ACTIVE_NAV_SESSION_KEY).catch(() => {});
-    if (route) {
+    if (activeRoute) {
       setPhase('route_preview');
       setFollowMode('free');
     } else {
       setPhase('idle');
     }
-  }, [route, voiceAdapter, bgLocationAdapter]);
+  }, [activeRoute, voiceAdapter, bgLocationAdapter]);
 
   const clearRoute = useCallback(() => {
+    routeVersionRef.current += 1;
     if (simTimerRef.current) {
       clearInterval(simTimerRef.current);
       simTimerRef.current = null;

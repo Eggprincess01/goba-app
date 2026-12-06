@@ -69,7 +69,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
 }) => (
   <>
     {/* ==================== 車牌查詢 Modal ==================== */}
-    <Modal visible={plateModalVisible} transparent animationType="slide">
+    <Modal visible={plateModalVisible} transparent animationType="slide" onRequestClose={onClosePlateModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
@@ -105,6 +105,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
             <TextInput
               style={[styles.textInput, { flex: 1, marginRight: 8 }]}
               placeholder="輸入心儀號碼（留空看全部）"
+              placeholderTextColor="#9CA3AF"
               autoCapitalize="characters"
               value={plateQuery}
               onChangeText={onChangePlateQuery}
@@ -140,7 +141,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
               ) : (
                 plateResults.map((p, idx) => (
                   <View key={`${p.plate_number}-${idx}`} style={styles.plateResultRow}>
-                    <View>
+                    <View style={{ flex: 1, marginRight: 10 }}>
                       <View
                         style={[
                           styles.authenticPlateBadge,
@@ -172,7 +173,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
     </Modal>
 
     {/* ==================== 考照雷達 Modal ==================== */}
-    <Modal visible={examModalVisible} transparent animationType="slide">
+    <Modal visible={examModalVisible} transparent animationType="slide" onRequestClose={onCloseExamModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}

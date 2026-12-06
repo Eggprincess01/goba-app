@@ -309,8 +309,9 @@ export async function fetchNearbyPOIs(
           if (!Array.isArray(coords) || coords.length < 2) continue;
           const pLon = Number(coords[0]);
           const pLat = Number(coords[1]);
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) continue;
           const dist = haversineKm(lat, lon, pLat, pLon);
-          if (dist > 10) continue;
+          if (!Number.isFinite(dist) || dist > 10) continue;
           const props = feat.properties || {};
           const osmVal = String(props.osm_value || '').toLowerCase();
           const name = String(props.name || '').trim();
@@ -394,10 +395,18 @@ export async function fetchLiveTraffic(): Promise<LiveTrafficData> {
   return await res.json();
 }
 
-export function calcDaysUntilDate(dateStr?: string): number | null {
+function parseStrictDate(dateStr?: string): Date | null {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return null;
-  const target = new Date(`${dateStr.trim()}T00:00:00`);
-  if (isNaN(target.getTime())) return null;
+  const [y, m, d] = dateStr.trim().split('-').map((n) => parseInt(n, 10));
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const target = new Date(y, m - 1, d);
+  if (target.getFullYear() !== y || target.getMonth() !== m - 1 || target.getDate() !== d) return null;
+  return target;
+}
+
+export function calcDaysUntilDate(dateStr?: string): number | null {
+  const target = parseStrictDate(dateStr);
+  if (!target) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -418,6 +427,13 @@ export function calcInspectionStatus(
   const [yStr, mStr] = manufactureYM.trim().split('-');
   const mYear = parseInt(yStr, 10);
   const mMonth = parseInt(mStr, 10);
+  if (mYear < 1950 || mYear > 2100 || mMonth < 1 || mMonth > 12) {
+    return {
+      statusText: '出廠年月格式無效',
+      isDueSoon: false,
+      detail: '請輸入正確的 YYYY-MM 格式（月份 01~12）',
+    };
+  }
   const now = new Date();
   const ageYears = now.getFullYear() - mYear + (now.getMonth() + 1 - mMonth) / 12;
 
@@ -431,20 +447,21 @@ export function calcInspectionStatus(
   }
 
   const periodMonths = category === 'car' && ageYears >= 10 ? 6 : 12;
-  if (lastInspectionDate && /^\d{4}-\d{2}-\d{2}$/.test(lastInspectionDate.trim())) {
-    const last = new Date(`${lastInspectionDate.trim()}T00:00:00`);
-    if (!isNaN(last.getTime())) {
-      const nextDue = new Date(last);
-      nextDue.setMonth(nextDue.getMonth() + periodMonths);
-      const nextStr = `${nextDue.getFullYear()}-${String(nextDue.getMonth() + 1).padStart(2, '0')}-${String(nextDue.getDate()).padStart(2, '0')}`;
-      const daysLeft = calcDaysUntilDate(nextStr);
-      if (daysLeft !== null) {
-        return {
-          statusText: daysLeft < 0 ? `已逾期 ${Math.abs(daysLeft)} 天` : `距下次定檢 ${daysLeft} 天`,
-          isDueSoon: daysLeft <= 30,
-          detail: `上次定檢 ${lastInspectionDate} • 下次期限 ${nextStr}`,
-        };
-      }
+  const last = parseStrictDate(lastInspectionDate);
+  if (last) {
+    const nextMonthIdx = last.getMonth() + periodMonths;
+    const targetYear = last.getFullYear() + Math.floor(nextMonthIdx / 12);
+    const targetMonth = nextMonthIdx % 12;
+    const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const nextDue = new Date(targetYear, targetMonth, Math.min(last.getDate(), maxDay));
+    const nextStr = `${nextDue.getFullYear()}-${String(nextDue.getMonth() + 1).padStart(2, '0')}-${String(nextDue.getDate()).padStart(2, '0')}`;
+    const daysLeft = calcDaysUntilDate(nextStr);
+    if (daysLeft !== null) {
+      return {
+        statusText: daysLeft < 0 ? `已逾期 ${Math.abs(daysLeft)} 天` : `距下次定檢 ${daysLeft} 天`,
+        isDueSoon: daysLeft <= 30,
+        detail: `上次定檢 ${lastInspectionDate} • 下次期限 ${nextStr}`,
+      };
     }
   }
 
@@ -608,8 +625,11 @@ export interface UserTaskItem {
 
 export interface UserFavoriteItem {
   id?: string | number;
+  plate_number?: string;
   plate_no?: string;
+  station?: string;
   station_name?: string;
+  car_type?: string;
   created_at?: string;
   [key: string]: unknown;
 }
@@ -649,7 +669,7 @@ export async function addUserFavorite(
   plateNumber: string,
   carType: string,
   office: string
-): Promise<boolean> {
+): Promise<{ ok: boolean; localOnly?: boolean; message?: string }> {
   const res = await fetchWithTimeout(`${API_BASE}/api/favorites`, {
     method: 'POST',
     headers: {
@@ -659,10 +679,17 @@ export async function addUserFavorite(
     body: JSON.stringify({
       plate_number: plateNumber,
       car_type: carType,
-      motor_vehicles_office: office,
+      station: office,
     }),
   });
-  return res.ok;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    return { ok: false, message: data?.detail || '收藏失敗' };
+  }
+  if (data?.status === 'local_only') {
+    return { ok: false, localOnly: true, message: '雲端收藏目前僅限 VIP 會員同步' };
+  }
+  return { ok: true };
 }
 
 export async function fetchCloudGarage(token: string): Promise<{

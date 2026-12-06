@@ -109,6 +109,7 @@ async function setFleetAudioMode(mode: 'record' | 'duck_play' | 'mix'): Promise<
         playsInSilentMode: true,
         shouldPlayInBackground: true,
         interruptionMode: 'duckOthers',
+        shouldRouteThroughEarpiece: false,
       });
       return;
     } catch {
@@ -116,6 +117,7 @@ async function setFleetAudioMode(mode: 'record' | 'duck_play' | 'mix'): Promise<
         await setAudioModeAsync({
           allowsRecording: true,
           playsInSilentMode: true,
+          shouldRouteThroughEarpiece: false,
         });
       } catch {
         // ignore on unsupported devices
@@ -504,22 +506,36 @@ export function useFleetMode(options: {
     [fleet?.code, memberId, nickname]
   );
 
+  const pttHeldRef = useRef(false);
+
   const startPttRecording = useCallback(async () => {
     if (!fleet?.code || isRecActiveRef.current) return;
+    pttHeldRef.current = true;
     setError(null);
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
+        pttHeldRef.current = false;
         setError('請於 iOS 設定允許「鍋巴 GOBA」使用麥克風');
         return;
       }
+      if (!pttHeldRef.current) return;
       await setFleetAudioMode('record');
+      if (!pttHeldRef.current) {
+        await setFleetAudioMode('mix');
+        return;
+      }
       await audioRecorder.prepareToRecordAsync();
+      if (!pttHeldRef.current) {
+        await setFleetAudioMode('mix');
+        return;
+      }
       audioRecorder.record();
       isRecActiveRef.current = true;
       recordStartTsRef.current = Date.now();
       setIsRecordingPtt(true);
     } catch (err: any) {
+      pttHeldRef.current = false;
       isRecActiveRef.current = false;
       setIsRecordingPtt(false);
       await setFleetAudioMode('mix');
@@ -528,6 +544,7 @@ export function useFleetMode(options: {
   }, [fleet?.code, audioRecorder]);
 
   const stopAndSendPtt = useCallback(async () => {
+    pttHeldRef.current = false;
     if (!isRecActiveRef.current) {
       setIsRecordingPtt(false);
       return;

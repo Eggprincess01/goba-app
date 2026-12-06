@@ -209,7 +209,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
 }) => (
   <>
     {/* ==================== 保險到期提醒 Modal ==================== */}
-    <Modal visible={insuranceModalVisible} transparent animationType="slide">
+    <Modal visible={insuranceModalVisible} transparent animationType="slide" onRequestClose={onCloseInsuranceModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
@@ -286,7 +286,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
     </Modal>
 
     {/* ==================== 驗車 / 排氣定檢 Modal ==================== */}
-    <Modal visible={inspectionModalVisible} transparent animationType="slide">
+    <Modal visible={inspectionModalVisible} transparent animationType="slide" onRequestClose={onCloseInspectionModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
@@ -384,7 +384,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
     </Modal>
 
     {/* ==================== 加油記帳 Modal ==================== */}
-    <Modal visible={refuelModalVisible} transparent animationType="slide">
+    <Modal visible={refuelModalVisible} transparent animationType="slide" onRequestClose={onCloseRefuelModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
@@ -527,7 +527,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
     </Modal>
 
     {/* ==================== 保養紀錄 Modal ==================== */}
-    <Modal visible={maintModalVisible} transparent animationType="slide">
+    <Modal visible={maintModalVisible} transparent animationType="slide" onRequestClose={onCloseMaintModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
@@ -665,7 +665,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
     </Modal>
 
     {/* ==================== 油耗與歷史明細 Modal ==================== */}
-    <Modal visible={statsModalVisible} transparent animationType="fade">
+    <Modal visible={statsModalVisible} transparent animationType="fade" onRequestClose={onCloseStatsModal}>
       <View style={styles.modalOverlay}>
         <BlurView intensity={45} tint="dark" style={StyleSheet.absoluteFill} />
         <BlurView intensity={92} tint="light" style={[styles.modalGlassSheet, { maxHeight: '78%' }]}>
@@ -746,7 +746,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
     </Modal>
 
     {/* ==================== 新增車輛 Modal ==================== */}
-    <Modal visible={addVehicleModalVisible} transparent animationType="slide">
+    <Modal visible={addVehicleModalVisible} transparent animationType="slide" onRequestClose={onCloseAddVehicleModal}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}

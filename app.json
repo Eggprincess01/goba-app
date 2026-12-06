@@ -6,10 +6,11 @@
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mmlovenn.goba",
+      "buildNumber": "1",
       "infoPlist": {
         "CFBundleDisplayName": "鍋巴 GOBA",
         "NSLocationWhenInUseUsageDescription": "鍋巴 GOBA 需要取用您的位置，以提供即時導航、所在地區天氣與附近加油站／停車場資訊。",
@@ -23,6 +24,7 @@
     },
     "android": {
       "package": "com.mmlovenn.goba",
+      "softwareKeyboardLayoutMode": "pan",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
@@ -44,7 +46,20 @@
       "expo-font",
       "expo-web-browser",
       "expo-secure-store",
-      "expo-audio"
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "enableBackgroundRecording": true
+        }
+      ]
     ]
   }
 }

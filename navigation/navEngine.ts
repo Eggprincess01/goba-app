@@ -191,7 +191,7 @@ export function computeSpeedAdaptiveThresholds(
   speedMps: number | null,
   maneuverType: number = 10
 ): SpeedAdaptiveThresholds {
-  const v = Math.max(0, Math.min(40, speedMps && speedMps > 0 ? speedMps : 9.5));
+  const v = Math.max(0, Math.min(40, typeof speedMps === 'number' && speedMps >= 0 ? speedMps : 9.5));
   const speedKmh = v * 3.6;
   const isHighwayRamp = maneuverType >= 17 && maneuverType <= 21;
   const rampBonus = isHighwayRamp ? 1.25 : 1.0;
@@ -316,7 +316,8 @@ export function computeNavigationProgress(
       coords[i + 1][1]
     );
     let headingPenaltyM = 0;
-    if (isMovingForHeading && currentHeadingDeg !== null) {
+    const segLenM = haversineMeters(coords[i][1], coords[i][0], coords[i + 1][1], coords[i + 1][0]);
+    if (isMovingForHeading && currentHeadingDeg !== null && segLenM >= 1.0) {
       const segBearing = computeBearingDeg(
         { lat: coords[i][1], lon: coords[i][0] },
         { lat: coords[i + 1][1], lon: coords[i + 1][0] }
@@ -350,7 +351,13 @@ export function computeNavigationProgress(
 
   // 計算當前所處路線區段的順向方位角與車頭方向夾角
   const nextVertexIdx = Math.min(coords.length - 1, nearestShapeIndex + 1);
-  const lookAheadIdx = Math.min(coords.length - 1, nearestShapeIndex + 2);
+  let lookAheadIdx = nextVertexIdx;
+  while (
+    lookAheadIdx < coords.length - 1 &&
+    haversineMeters(coords[nearestShapeIndex][1], coords[nearestShapeIndex][0], coords[lookAheadIdx][1], coords[lookAheadIdx][0]) < 2.0
+  ) {
+    lookAheadIdx += 1;
+  }
   const routeSegmentBearingDeg = computeBearingDeg(
     { lat: coords[nearestShapeIndex][1], lon: coords[nearestShapeIndex][0] },
     { lat: coords[lookAheadIdx][1], lon: coords[lookAheadIdx][0] }
@@ -447,22 +454,27 @@ export function computeNavigationProgress(
 
   // Section 二.C & 五.D：錯過路口／經過迴轉位置卻未迴轉偵測（Missed Maneuver / Missed U-Turn Detection）
   let isMissedManeuver = false;
-  if (nextManeuver && nextManeuver.coordinate && isMovingForHeading && currentHeadingDeg !== null) {
+  const candidateMissedIdx =
+    prevActiveManeuverIndex !== null && prevActiveManeuverIndex < nextIdx && prevActiveManeuverIndex > 0
+      ? prevActiveManeuverIndex
+      : nextIdx;
+  const missedTarget = maneuvers[candidateMissedIdx] || nextManeuver;
+  if (missedTarget && missedTarget.coordinate && isMovingForHeading && currentHeadingDeg !== null) {
     const distToNodeDirect = haversineMeters(
       current.lat,
       current.lon,
-      nextManeuver.coordinate[1],
-      nextManeuver.coordinate[0]
+      missedTarget.coordinate[1],
+      missedTarget.coordinate[0]
     );
     const bearingToNode = computeBearingDeg(current, {
-      lat: nextManeuver.coordinate[1],
-      lon: nextManeuver.coordinate[0],
+      lat: missedTarget.coordinate[1],
+      lon: missedTarget.coordinate[0],
     });
     const angleAwayFromNode = Math.abs(((currentHeadingDeg - bearingToNode + 540) % 360) - 180);
 
     // 若曾經接近路口（<= 55m），現在正背離該路口直行（夾角 > 115°）且距離開始拉遠（或橫向偏離 > 18m）
     if (
-      prevActiveManeuverIndex === nextIdx &&
+      prevActiveManeuverIndex !== null &&
       prevDistanceToNextTurnMeters !== null &&
       prevDistanceToNextTurnMeters <= 55 &&
       angleAwayFromNode > 115 &&
@@ -537,7 +549,8 @@ export function formatDistanceMetersZh(meters: number): string {
     const rounded = Math.round(meters / 10) * 10;
     return `${rounded} 公尺`;
   }
-  const rounded = Math.max(10, Math.round(meters / 5) * 5);
+  if (meters <= 2) return '即將抵達';
+  const rounded = Math.max(5, Math.round(meters / 5) * 5);
   return `${rounded} 公尺`;
 }
 

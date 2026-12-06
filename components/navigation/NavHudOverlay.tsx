@@ -143,7 +143,7 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
             <View style={s.rerouteStrip}>
               <ActivityIndicator size="small" color="#FEF3C7" />
               <Text style={s.rerouteStripText} maxFontSizeMultiplier={1.2}>
-                已偏離路線，Valhalla 正在重新規劃...
+                已偏離路線，正在重新規劃...
               </Text>
             </View>
           ) : !cruiseState.isCruise && thenManeuver ? (

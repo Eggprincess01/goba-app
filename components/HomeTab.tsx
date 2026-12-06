@@ -99,7 +99,7 @@ export function HomeTab({
               <View style={[styles.quickIconBox, { backgroundColor: item.bg }]}>
                 <Ionicons name={item.icon as any} size={23} color={item.color} />
               </View>
-              <Text style={styles.quickTileLabel}>{item.label}</Text>
+              <Text style={styles.quickTileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.label}</Text>
             </BlurView>
           </TouchableOpacity>
         ))}
@@ -107,7 +107,7 @@ export function HomeTab({
 
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionTitle}>今日資訊</Text>
-        <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh}>
+        <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh} disabled={loadingLive}>
           <Ionicons name="refresh" size={13} color="#9D174D" />
           <Text style={styles.refreshText}>
             {loadingLive ? '同步中...' : `更新 ${weather?.updatedAt || '--:--'}`}
@@ -118,7 +118,7 @@ export function HomeTab({
       <TouchableOpacity activeOpacity={0.85} onPress={onOpenRegionModal}>
         <BlurView intensity={65} tint="light" style={styles.glassCard}>
           <View style={styles.weatherRow}>
-            <View style={styles.weatherLeft}>
+            <View style={[styles.weatherLeft, { flex: 1, minWidth: 0 }]}>
               <View style={styles.weatherIconCircle}>
                 <Ionicons
                   name={(weather?.icon as any) || 'partly-sunny'}
@@ -126,13 +126,13 @@ export function HomeTab({
                   color={weather?.icon === 'rainy' ? '#3B82F6' : '#F59E0B'}
                 />
               </View>
-              <View style={{ marginLeft: 12 }}>
+              <View style={{ marginLeft: 12, flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons name={region.isGps ? 'navigate' : 'location'} size={12} color="#DB2777" />
-                  <Text style={styles.weatherLocation}>{region.name} ▾</Text>
+                  <Text style={styles.weatherLocation} numberOfLines={1}>{region.name} ▾</Text>
                 </View>
                 <Text style={styles.weatherTemp}>{weather ? `${weather.temp}°C` : '--°C'}</Text>
-                <Text style={styles.weatherDesc}>
+                <Text style={styles.weatherDesc} numberOfLines={1}>
                   {weather ? `${weather.desc} • 濕度 ${weather.humidity}%` : '即時氣象載入中...'}
                 </Text>
               </View>

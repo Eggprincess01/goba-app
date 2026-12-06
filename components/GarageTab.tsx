@@ -104,20 +104,30 @@ export function GarageTab({
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <View style={styles.vehicleTitleRow}>
-                    <Text style={styles.vehicleName}>{v.nickname}</Text>
+                    <Text style={[styles.vehicleName, { flex: 1, marginRight: 8 }]} numberOfLines={1}>{v.nickname}</Text>
                     <TouchableOpacity
-                      onPress={() =>
+                      onPress={() => {
+                        const insInfo = v.insuranceExpiry
+                          ? insDays === null
+                            ? `${v.insuranceExpiry} (日期格式無效)`
+                            : insDays < 0
+                            ? `${v.insuranceExpiry} (已過期 ${Math.abs(insDays)} 天)`
+                            : `${v.insuranceExpiry} (剩 ${insDays} 天)`
+                          : '尚未設定';
                         Alert.alert(
                           v.nickname,
-                          `車種：${v.typeLabel}\n出廠年月：${v.manufactureYM || '尚未設定'}\n定檢狀態：${insp.statusText}\n強制險到期：${v.insuranceExpiry ? `${v.insuranceExpiry} (剩 ${insDays} 天)` : '尚未設定'}`,
+                          `車種：${v.typeLabel}\n出廠年月：${v.manufactureYM || '尚未設定'}\n定檢狀態：${insp.statusText}\n強制險到期：${insInfo}`,
                           [
-                            { text: '關閉', style: 'cancel' },
-                            { text: '🛡️ 設定保險日期', onPress: () => onOpenInsurance(v.id) },
-                            { text: '✅ 設定出廠/定檢', onPress: () => onOpenInspection(v.id) },
+                            { text: '設定保險 / 定檢', onPress: () => Alert.alert(v.nickname, '請選擇設定項目', [
+                              { text: '取消', style: 'cancel' },
+                              { text: '🛡️ 保險日期', onPress: () => onOpenInsurance(v.id) },
+                              { text: '✅ 出廠 / 定檢', onPress: () => onOpenInspection(v.id) },
+                            ]) },
                             { text: '移除車輛', style: 'destructive', onPress: () => onDeleteVehicle(v) },
+                            { text: '關閉', style: 'cancel' },
                           ]
-                        )
-                      }
+                        );
+                      }}
                     >
                       <Ionicons name="ellipsis-horizontal" size={20} color="#9D174D" />
                     </TouchableOpacity>
@@ -131,11 +141,11 @@ export function GarageTab({
               <View style={styles.garageMetaRow}>
                 <View style={styles.garageMetaItem}>
                   <Ionicons name="speedometer-outline" size={14} color="#9D174D" />
-                  <Text style={styles.garageMetaText}>里程 {v.mileage.toLocaleString()} km</Text>
+                  <Text style={styles.garageMetaText}>里程 {Number(v.mileage ?? 0).toLocaleString()} km</Text>
                 </View>
                 <View style={styles.garageMetaItem}>
                   <Ionicons name="shield-checkmark-outline" size={14} color="#DB2777" />
-                  <Text style={styles.garageMetaText}>下次保養 {v.nextMaintKm.toLocaleString()} km</Text>
+                  <Text style={styles.garageMetaText}>下次保養 {Number(v.nextMaintKm ?? 0).toLocaleString()} km</Text>
                 </View>
               </View>
             </BlurView>

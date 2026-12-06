@@ -63,11 +63,11 @@ export function ProfileTab({
                 style={styles.profileAvatar}
               />
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Text style={styles.profileName}>{displayName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={[styles.profileName, { flexShrink: 1 }]} numberOfLines={1}>{displayName}</Text>
                   <View style={user.role === 'admin' || user.is_admin ? styles.adminBadge : styles.vipBadge}>
                     <Text style={user.role === 'admin' || user.is_admin ? styles.adminBadgeText : styles.vipBadgeText}>
-                      {user.role === 'admin' || user.is_admin ? '管理員' : user.role.toUpperCase()}
+                      {user.role === 'admin' || user.is_admin ? '管理員' : (user.role || 'user').toUpperCase()}
                     </Text>
                   </View>
                 </View>
@@ -141,8 +141,8 @@ export function ProfileTab({
             <Ionicons name="person-circle-outline" size={20} color="#DB2777" />
             <Text style={styles.settingText}>帳戶資訊設定</Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontSize: 12, color: '#9CA3AF' }}>{displayName}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, maxWidth: '50%' }}>
+            <Text style={{ fontSize: 12, color: '#9CA3AF', flexShrink: 1 }} numberOfLines={1}>{displayName}</Text>
             <Ionicons name="chevron-forward" size={16} color="#9CA3AF" />
           </View>
         </TouchableOpacity>
@@ -154,8 +154,8 @@ export function ProfileTab({
             <Ionicons name="location-outline" size={20} color="#2563EB" />
             <Text style={styles.settingText}>地區與定位設定</Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontSize: 12, color: '#9CA3AF' }}>{region.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, maxWidth: '50%' }}>
+            <Text style={{ fontSize: 12, color: '#9CA3AF', flexShrink: 1 }} numberOfLines={1}>{region.name}</Text>
             <Ionicons name="chevron-forward" size={16} color="#9CA3AF" />
           </View>
         </TouchableOpacity>
@@ -187,7 +187,7 @@ export function ProfileTab({
 
         <View style={styles.softDivider} />
 
-        <TouchableOpacity style={styles.settingItem} onPress={() => Linking.openURL('https://plate.mmlovenn.com')}>
+        <TouchableOpacity style={styles.settingItem} onPress={() => Linking.openURL('https://plate.mmlovenn.com').catch(() => {})}>
           <View style={styles.settingLeft}>
             <Ionicons name="globe-outline" size={20} color="#059669" />
             <Text style={styles.settingText}>車牌尋找助手網頁版</Text>
@@ -197,7 +197,7 @@ export function ProfileTab({
 
         <View style={styles.softDivider} />
 
-        <TouchableOpacity style={styles.settingItem} onPress={() => Linking.openURL('https://mmlovenn.com/privacy')}>
+        <TouchableOpacity style={styles.settingItem} onPress={() => Linking.openURL('https://mmlovenn.com/privacy').catch(() => {})}>
           <View style={styles.settingLeft}>
             <Ionicons name="shield-checkmark-outline" size={20} color="#2563EB" />
             <Text style={styles.settingText}>隱私權政策</Text>

@@ -196,6 +196,7 @@ export interface NavigationScreenProps {
   initialDestination?: SearchPlace | null;
   embeddedInTab?: boolean;
   openFleetTrigger?: number;
+  quickCategoryRequest?: { category: 'traffic' | 'parking'; nonce: number } | null;
   weatherTemp?: number | null;
   onTabBarVisibilityChange?: (visible: boolean) => void;
   onClose: () => void;
@@ -206,6 +207,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   initialDestination = null,
   embeddedInTab = false,
   openFleetTrigger = 0,
+  quickCategoryRequest = null,
   weatherTemp = null,
   onTabBarVisibilityChange,
   onClose,
@@ -430,6 +432,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   const mapMountTsRef = useRef(Date.now());
   const categoryReqSeqRef = useRef(0);
   const lastCameraPushRef = useRef(0);
+  const userPanningRef = useRef(false);
   const lastMarkerTapTsRef = useRef(0);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -550,20 +553,24 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     }
   }, [nav.route?.fetchedAt, nav.phase]);
 
-  // 定期更新可視範圍社群交通回報與 OSM 測速照相點位
+  // 定期更新可視範圍社群交通回報與 OSM 測速照相點位（依 0.01° 網格節流，避免 GPS tick 連發請求）
+  const rawCenter = mapMovedCenter || nav.effectiveOrigin;
+  const gridLat = Math.round(rawCenter.lat * 100) / 100;
+  const gridLon = Math.round(rawCenter.lon * 100) / 100;
+  const shouldFetchCams = zoomLevel >= 12.5 || isActiveNav || nav.speedKmh >= 12;
+
   useEffect(() => {
     let active = true;
-    const center = mapMovedCenter || nav.effectiveOrigin;
-    fetchCommunityReports(center.lat, center.lon).then((list) => {
+    fetchCommunityReports(gridLat, gridLon).then((list) => {
       if (active) setCommunityReports(list);
     });
-    if (zoomLevel >= 12.5 || isActiveNav || nav.speedKmh >= 12) {
+    if (shouldFetchCams) {
       const span = 0.06;
       fetchSpeedCameras({
-        minLat: center.lat - span,
-        minLon: center.lon - span,
-        maxLat: center.lat + span,
-        maxLon: center.lon + span,
+        minLat: gridLat - span,
+        minLon: gridLon - span,
+        maxLat: gridLat + span,
+        maxLon: gridLon + span,
       }).then((res) => {
         if (active) setSpeedCameras(res.cameras);
       });
@@ -571,7 +578,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     return () => {
       active = false;
     };
-  }, [mapMovedCenter?.lat, mapMovedCenter?.lon, nav.effectiveOrigin.lat, nav.effectiveOrigin.lon, zoomLevel >= 12.5, isActiveNav, nav.speedKmh >= 12]);
+  }, [gridLat, gridLon, shouldFetchCams]);
 
   // 神盾級測速與科技執法即時偵測（僅在行駛中且確實在車頭前方同車道／路線上才警示，杜絕靜止或平行道路誤報）
   useEffect(() => {
@@ -789,21 +796,25 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     }
   }, [isActiveNav, nav.gps?.lat, nav.gps?.lon]);
 
+  const tripShareLatestRef = useRef({ gps: nav.gps, progress: nav.progress, route: nav.route });
+  tripShareLatestRef.current = { gps: nav.gps, progress: nav.progress, route: nav.route };
+
   useEffect(() => {
-    if (!tripShareToken || !nav.gps || !isActiveNav) return;
+    if (!tripShareToken || !isActiveNav) return;
     const timer = setInterval(() => {
-      if (nav.gps) {
+      const cur = tripShareLatestRef.current;
+      if (cur.gps) {
         void updateTripShare({
           token: tripShareToken,
-          lat: nav.gps.lat,
-          lon: nav.gps.lon,
-          etaSec: Math.round(nav.progress?.remainingDurationSec ?? nav.route?.durationSec ?? 0),
-          remainingKm: Number(((nav.progress ? nav.progress.remainingDistanceMeters / 1000 : nav.route?.distanceKm) ?? 0).toFixed(2)),
+          lat: cur.gps.lat,
+          lon: cur.gps.lon,
+          etaSec: Math.round(cur.progress?.remainingDurationSec ?? cur.route?.durationSec ?? 0),
+          remainingKm: Number(((cur.progress ? cur.progress.remainingDistanceMeters / 1000 : cur.route?.distanceKm) ?? 0).toFixed(2)),
         });
       }
     }, 8000);
     return () => clearInterval(timer);
-  }, [tripShareToken, isActiveNav, nav.gps, nav.progress, nav.route]);
+  }, [tripShareToken, isActiveNav]);
 
   const vehicleDisplayCoord: [number, number] | null = useMemo(() => {
     if (!nav.gps) return null;
@@ -1523,6 +1534,16 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     ]
   );
 
+  useEffect(() => {
+    if (!quickCategoryRequest) return;
+    if (quickCategoryRequest.category === 'parking') {
+      void handleQuickPoiCategory('停車場', '停車場', 'parking');
+    } else if (quickCategoryRequest.category === 'traffic') {
+      setShowTrafficSignals(true);
+      setIs3D(false);
+    }
+  }, [quickCategoryRequest?.nonce]);
+
   // 地圖移動後點擊「搜尋這個區域」
   const handleSearchThisArea = useCallback(async () => {
     const center = mapMovedCenter || nav.effectiveOrigin;
@@ -1881,6 +1902,12 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         }}
         onPress={handleMapTapInspect}
         onLongPress={handleMapTapInspect}
+        onPanDrag={() => {
+          userPanningRef.current = true;
+          if (uiState === 'navigation' && nav.followMode !== 'free') {
+            nav.setFollowMode('free');
+          }
+        }}
         onPoiClick={(e: any) => {
           const poi = e?.nativeEvent;
           if (!poi?.coordinate || !poi?.name) return;
@@ -1910,11 +1937,16 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           const quantizedZoom = Math.round(calcZoom * 2) / 2;
           setZoomLevel((prev) => (prev === quantizedZoom ? prev : quantizedZoom));
 
-          const isGesture = details?.isGesture !== false;
+          const isProgrammaticCockpitPush =
+            Date.now() < lastCameraPushRef.current + 450;
+          const isGesture =
+            userPanningRef.current ||
+            details?.isGesture === true ||
+            !isProgrammaticCockpitPush;
+          userPanningRef.current = false;
+
           if (isGesture) {
-            const isProgrammaticCockpitPush =
-              uiState === 'navigation' && Date.now() - lastCameraPushRef.current < 400;
-            if (!isProgrammaticCockpitPush && nav.followMode !== 'free') {
+            if (uiState === 'navigation' && !isProgrammaticCockpitPush && nav.followMode !== 'free') {
               nav.setFollowMode('free');
             }
             const moved: Coordinate = { lat: region.latitude, lon: region.longitude };
@@ -2067,22 +2099,27 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
         {/* 社群交通回報點位（第 16 項，點擊確認存在） */}
         {communityReports.slice(0, 30).map((rep) => (
-          <Marker key={`rep-${rep.id}`} id={`rep-${rep.id}`} lngLat={[rep.lon, rep.lat]} anchor="bottom">
-            <TouchableOpacity
-              onPress={() => {
-                Alert.alert(
-                  `社群回報：${rep.road_name}`,
-                  `${rep.category}（${rep.age_min} 分鐘前 · ${rep.upvotes} 人確認）`,
-                  [
-                    { text: '已排除', onPress: () => voteCommunityReport(rep.id, 'dismiss') },
-                    { text: '仍在現場 (+1)', onPress: () => voteCommunityReport(rep.id, 'confirm') },
-                  ]
-                );
-              }}
+          <Marker
+            key={`rep-${rep.id}`}
+            id={`rep-${rep.id}`}
+            lngLat={[rep.lon, rep.lat]}
+            anchor="bottom"
+            onPress={() => {
+              Alert.alert(
+                `社群回報：${rep.road_name}`,
+                `${rep.category}（${rep.age_min} 分鐘前 · ${rep.upvotes} 人確認）`,
+                [
+                  { text: '已排除', onPress: () => voteCommunityReport(rep.id, 'dismiss') },
+                  { text: '仍在現場 (+1)', onPress: () => voteCommunityReport(rep.id, 'confirm') },
+                ]
+              );
+            }}
+          >
+            <View
               style={{ backgroundColor: '#F59E0B', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 10, borderWidth: 1.5, borderColor: '#FFF' }}
             >
               <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '900' }}>! {rep.category === 'police' ? '臨檢' : rep.category === 'accident' ? '事故' : rep.category === 'speed_camera' ? '測速' : '路況'}</Text>
-            </TouchableOpacity>
+            </View>
           </Marker>
         ))}
 
@@ -6268,7 +6305,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     right: 12,
-    bottom: Platform.OS === 'ios' ? 24 : 14,
+    bottom: Platform.OS === 'ios' ? 34 : 16,
   },
   bottomSheetInner: {
     paddingHorizontal: 18,

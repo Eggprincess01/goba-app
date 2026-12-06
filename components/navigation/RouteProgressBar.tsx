@@ -16,7 +16,7 @@ export const RouteProgressBar: React.FC<RouteProgressBarProps> = React.memo(
   ({ progressRatio, remainingTrafficSignalCount, onPress }) => {
     const clamped = Math.max(0, Math.min(1, progressRatio));
     const remainingPct = Math.round((1 - clamped) * 100);
-    const cursorBottomPct = Math.round(clamped * 86);
+    const cursorBottomPct = Math.round(clamped * 100);
 
     return (
       <TouchableOpacity
@@ -43,11 +43,11 @@ export const RouteProgressBar: React.FC<RouteProgressBarProps> = React.memo(
           {remainingTrafficSignalCount > 2 && remainingPct > 50 && (
             <View style={[s.signalTick, { top: '62%' }]} />
           )}
-        </View>
 
-        {/* 目前車輛進度游標（隨進度自下而上移動） */}
-        <View style={[s.cursorWrap, { bottom: `${cursorBottomPct}%` }]}>
-          <Ionicons name="navigate" size={11} color="#EC4899" />
+          {/* 目前車輛進度游標（隨進度自下而上移動，對齊軌道底部） */}
+          <View style={[s.cursorWrap, { bottom: `${cursorBottomPct}%` }]}>
+            <Ionicons name="navigate" size={11} color="#EC4899" />
+          </View>
         </View>
 
         <Text style={s.label}>剩餘</Text>
@@ -60,9 +60,9 @@ const s = StyleSheet.create({
   container: {
     position: 'absolute',
     right: 10,
-    top: 195,
+    top: 235,
     width: 28,
-    height: 210,
+    height: 205,
     alignItems: 'center',
     zIndex: 18,
   },

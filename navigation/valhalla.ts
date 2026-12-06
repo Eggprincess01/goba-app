@@ -31,6 +31,7 @@ export function decodePolyline6(encoded: string): [number, number][] {
     let result = 0;
     let b = 0;
     do {
+      if (index >= encoded.length) break;
       b = encoded.charCodeAt(index++) - 63;
       result |= (b & 0x1f) << shift;
       shift += 5;
@@ -41,6 +42,7 @@ export function decodePolyline6(encoded: string): [number, number][] {
     shift = 0;
     result = 0;
     do {
+      if (index >= encoded.length) break;
       b = encoded.charCodeAt(index++) - 63;
       result |= (b & 0x1f) << shift;
       shift += 5;
@@ -184,14 +186,24 @@ export async function searchUnifiedPlaces(
     const applePromise = !options?.category
       ? searchAppleMapsNative(q, refLat, refLon)
       : Promise.resolve([]);
+    let backendFailed = false;
     const backendPromise = fetch(`${API_BASE}/api/maps/search?${qs.toString()}`, {
       signal: controller.signal,
     }).then(async (res) => {
-      if (!res.ok) return null;
+      if (!res.ok) {
+        backendFailed = true;
+        return null;
+      }
       return res.json();
-    }).catch(() => null);
+    }).catch(() => {
+      backendFailed = true;
+      return null;
+    });
 
     const [appleRaw, json] = await Promise.all([applePromise, backendPromise]);
+    if (controller.signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
     const backendPlaces = Array.isArray(json?.places) ? json.places.map(mapRawPlaceToSearchPlace) : [];
     const applePlaces: SearchPlace[] = appleRaw.map((a) => ({
       id: a.id,
@@ -231,8 +243,10 @@ export async function searchUnifiedPlaces(
       latencyMs: elapsed,
       cached: Boolean(json?.cached),
     };
-    if (searchClientCache.size > 80) searchClientCache.clear();
-    searchClientCache.set(cacheKey, { ts: Date.now(), data: out });
+    if (!(backendFailed && applePlaces.length === 0)) {
+      if (searchClientCache.size > 80) searchClientCache.clear();
+      searchClientCache.set(cacheKey, { ts: Date.now(), data: out });
+    }
     return out;
   } finally {
     clearTimeout(timer);
@@ -542,41 +556,67 @@ function convertAppleRouteToManeuvers(appleRoute: AppleDirectionsRoute): RouteMa
   const coords = appleRoute.coordinates || [];
   const totalDistKm = Math.max(0.01, appleRoute.distanceKm || 0.01);
   const totalDurSec = Math.max(1, appleRoute.durationSec || 1);
+  const lastIdx = Math.max(0, coords.length - 1);
   const steps = (appleRoute.steps || []).filter((s) => s.instructions && s.instructions.trim().length > 0);
-  if (!steps.length) {
-    return [
-      {
-        index: 0,
-        type: 4,
-        instruction: '沿路線前往目的地',
-        streetNames: [],
-        distanceKm: totalDistKm,
-        durationSec: totalDurSec,
-        beginShapeIndex: 0,
-        endShapeIndex: Math.max(0, coords.length - 1),
-        coordinate: coords[0] ?? null,
-      },
-    ];
-  }
+
+  const maneuvers: RouteManeuver[] = [
+    {
+      index: 0,
+      type: 1,
+      instruction: '出發沿路線行駛',
+      streetNames: [],
+      distanceKm: 0,
+      durationSec: 0,
+      beginShapeIndex: 0,
+      endShapeIndex: 0,
+      coordinate: coords[0] ?? null,
+    },
+  ];
+
   let cursor = 0;
-  return steps.map((st, idx) => {
+  for (const st of steps) {
     const stepCoord = Array.isArray(st.coordinate) && st.coordinate.length === 2 ? st.coordinate : coords[cursor];
     const beginIdx = stepCoord ? findNearestCoordIndex(coords, stepCoord, cursor) : cursor;
     cursor = beginIdx;
     const distKm = Math.max(0, (st.distanceMeters || 0) / 1000);
     const estDur = (distKm / totalDistKm) * totalDurSec;
-    return {
-      index: idx,
-      type: guessManeuverType(st.instructions, idx === steps.length - 1),
+    maneuvers.push({
+      index: maneuvers.length,
+      type: guessManeuverType(st.instructions, false),
       instruction: st.instructions,
       streetNames: [],
       distanceKm: distKm,
       durationSec: estDur,
       beginShapeIndex: beginIdx,
-      endShapeIndex: idx === steps.length - 1 ? Math.max(0, coords.length - 1) : beginIdx,
+      endShapeIndex: beginIdx,
       coordinate: stepCoord ?? null,
-    };
+    });
+  }
+
+  maneuvers.push({
+    index: maneuvers.length,
+    type: 4,
+    instruction: '抵達目的地',
+    streetNames: [],
+    distanceKm: 0,
+    durationSec: 0,
+    beginShapeIndex: lastIdx,
+    endShapeIndex: lastIdx,
+    coordinate: coords[lastIdx] ?? null,
   });
+
+  return maneuvers;
+}
+
+function remapTrafficSignalsToCoords(
+  signals: TrafficSignalNode[],
+  coords: [number, number][]
+): TrafficSignalNode[] {
+  if (!signals.length || coords.length < 2) return [];
+  return signals.map((sig) => ({
+    ...sig,
+    shapeIndex: findNearestCoordIndex(coords, [sig.lon, sig.lat], 0),
+  }));
 }
 
 function reportValhallaCalibrationSample(params: {
@@ -636,17 +676,6 @@ export async function fetchValhallaRoute(params: {
   const altCount = typeof params.alternates === 'number' ? params.alternates : 2;
   const tReqStart = Date.now();
   const useAppleForCar = params.vehicleType === 'car' && waypoints.length === 0;
-  const applePromise = useAppleForCar
-    ? calculateAppleDirectionsNative({
-        originLat: params.origin.lat,
-        originLon: params.origin.lon,
-        destLat: params.destination.lat,
-        destLon: params.destination.lon,
-        avoidTolls: params.avoidTolls,
-        avoidHighways: params.avoidHighways,
-      })
-    : Promise.resolve([] as AppleDirectionsRoute[]);
-
   const wpSig = waypoints.map((w) => `${w.lat.toFixed(4)},${w.lon.toFixed(4)}`).join(';');
   const routeCacheKey =
     originPayload.heading == null
@@ -673,6 +702,17 @@ export async function fetchValhallaRoute(params: {
       };
     }
   }
+
+  const applePromise = useAppleForCar
+    ? calculateAppleDirectionsNative({
+        originLat: params.origin.lat,
+        originLon: params.origin.lon,
+        destLat: params.destination.lat,
+        destLon: params.destination.lon,
+        avoidTolls: params.avoidTolls,
+        avoidHighways: params.avoidHighways,
+      })
+    : Promise.resolve([] as AppleDirectionsRoute[]);
 
   mapApiPerfCounters.apiRequests += 1;
   const res = await fetchWithTimeout(
@@ -786,18 +826,22 @@ export async function fetchValhallaRoute(params: {
       appleRoute: primaryApple,
       valhallaRoute: builtRoute,
     });
-    const appleAlts: RouteAlternative[] = appleRoutes.slice(1).map((ar, idx) => ({
-      index: idx + 1,
-      label: ar.name ? `備選 · ${ar.name}` : `Apple 備選 ${idx + 1}`,
-      distanceKm: ar.distanceKm,
-      durationSec: ar.durationSec,
-      bbox: computeBbox(ar.coordinates, params.origin, params.destination),
-      coordinates: ar.coordinates,
-      maneuvers: convertAppleRouteToManeuvers(ar),
-      trafficSignals: builtRoute.trafficSignals,
-      trafficSignalCount: builtRoute.trafficSignalCount,
-    }));
-    return {
+    const appleAlts: RouteAlternative[] = appleRoutes.slice(1).map((ar, idx) => {
+      const remappedSignals = remapTrafficSignalsToCoords(builtRoute.trafficSignals || [], ar.coordinates);
+      return {
+        index: idx + 1,
+        label: ar.name ? `備選 · ${ar.name}` : `Apple 備選 ${idx + 1}`,
+        distanceKm: ar.distanceKm,
+        durationSec: ar.durationSec,
+        bbox: computeBbox(ar.coordinates, params.origin, params.destination),
+        coordinates: ar.coordinates,
+        maneuvers: convertAppleRouteToManeuvers(ar),
+        trafficSignals: remappedSignals,
+        trafficSignalCount: remappedSignals.length,
+      };
+    });
+    const remappedPrimarySignals = remapTrafficSignalsToCoords(builtRoute.trafficSignals || [], primaryApple.coordinates);
+    const mergedAppleRoute: NavigationRoute = {
       ...builtRoute,
       engine: 'apple_mkdirections',
       distanceKm: primaryApple.distanceKm,
@@ -805,6 +849,8 @@ export async function fetchValhallaRoute(params: {
       bbox: computeBbox(primaryApple.coordinates, params.origin, params.destination),
       coordinates: primaryApple.coordinates,
       maneuvers: convertAppleRouteToManeuvers(primaryApple),
+      trafficSignals: remappedPrimarySignals,
+      trafficSignalCount: remappedPrimarySignals.length,
       alternatives: appleAlts.length > 0 ? appleAlts : builtRoute.alternatives,
       timingMs: {
         ...builtRoute.timingMs!,
@@ -812,6 +858,10 @@ export async function fetchValhallaRoute(params: {
       },
       fetchedAt: Date.now(),
     };
+    if (routeCacheKey) {
+      routeClientCache.set(routeCacheKey, { ts: Date.now(), data: mergedAppleRoute });
+    }
+    return mergedAppleRoute;
   }
 
   return builtRoute;

@@ -16,11 +16,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Prebuild iOS project
         run: npx expo prebuild --platform ios --clean
@@ -55,6 +55,7 @@ jobs:
 
       - name: Package IPA
         run: |
+          rm -rf Payload 鍋巴GOBA.ipa
           mkdir -p Payload
           cp -R ios/build/App.xcarchive/Products/Applications/*.app Payload/
           zip -r -y 鍋巴GOBA.ipa Payload

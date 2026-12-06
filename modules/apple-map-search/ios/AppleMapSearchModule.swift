@@ -23,6 +23,13 @@ public final class AppleMapSearchModule: Module {
   public func definition() -> ModuleDefinition {
     Name("AppleMapSearch")
 
+    OnDestroy { [weak self] in
+      DispatchQueue.main.async {
+        self?.activeSearch?.cancel()
+        self?.activeDirections?.cancel()
+      }
+    }
+
     AsyncFunction("searchPlaces") { (query: String, lat: Double, lon: Double, promise: Promise) in
       let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
       if trimmed.isEmpty {
@@ -33,10 +40,15 @@ public final class AppleMapSearchModule: Module {
       DispatchQueue.main.async { [weak self] in
         self?.activeSearch?.cancel()
 
+        let rawCoord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        let safeCoord = CLLocationCoordinate2DIsValid(rawCoord)
+          ? rawCoord
+          : CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654)
+
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = trimmed
         request.region = MKCoordinateRegion(
-          center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+          center: safeCoord,
           span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.35)
         )
         request.resultTypes = [.pointOfInterest, .address]
