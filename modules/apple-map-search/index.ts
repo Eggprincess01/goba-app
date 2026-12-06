@@ -13,8 +13,31 @@ export interface AppleMapSearchResult {
   category?: string;
 }
 
+export interface AppleDirectionsStep {
+  instructions: string;
+  distanceMeters: number;
+  coordinate: [number, number];
+}
+
+export interface AppleDirectionsRoute {
+  name: string;
+  distanceKm: number;
+  durationSec: number;
+  coordinates: [number, number][];
+  steps: AppleDirectionsStep[];
+}
+
 interface NativeAppleMapSearchModule {
   searchPlaces(query: string, lat: number, lon: number): Promise<AppleMapSearchResult[]>;
+  calculateDirections(
+    originLat: number,
+    originLon: number,
+    destLat: number,
+    destLon: number,
+    avoidTolls: boolean,
+    avoidHighways: boolean
+  ): Promise<{ routes: AppleDirectionsRoute[] } | null>;
+  openInAppleMaps(destLat: number, destLon: number, destName: string): Promise<boolean>;
 }
 
 const nativeModule =
@@ -33,5 +56,42 @@ export async function searchAppleMapsNative(
     return Array.isArray(res) ? res : [];
   } catch {
     return [];
+  }
+}
+
+export async function calculateAppleDirectionsNative(params: {
+  originLat: number;
+  originLon: number;
+  destLat: number;
+  destLon: number;
+  avoidTolls?: boolean;
+  avoidHighways?: boolean;
+}): Promise<AppleDirectionsRoute[]> {
+  if (!nativeModule?.calculateDirections) return [];
+  try {
+    const res = await nativeModule.calculateDirections(
+      params.originLat,
+      params.originLon,
+      params.destLat,
+      params.destLon,
+      Boolean(params.avoidTolls),
+      Boolean(params.avoidHighways)
+    );
+    return Array.isArray(res?.routes) ? res.routes : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function openInAppleMapsNative(
+  destLat: number,
+  destLon: number,
+  destName: string
+): Promise<boolean> {
+  if (!nativeModule?.openInAppleMaps) return false;
+  try {
+    return Boolean(await nativeModule.openInAppleMaps(destLat, destLon, destName));
+  } catch {
+    return false;
   }
 }

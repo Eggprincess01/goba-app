@@ -97,7 +97,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="people" size={22} color="#EC4899" />
               <Text style={[s.title, { color: textMain }]}>
-                {fleet ? `${fleet.name}` : 'GOBA 車隊模式'}
+                {fleet ? `${fleet.name}` : 'GOBA 車隊'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose}>

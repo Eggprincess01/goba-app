@@ -30,7 +30,7 @@ export function ServicesTab({
         {[
           { label: '考照報名助手', icon: 'id-card', color: '#DB2777', bg: '#FCE7F3', onPress: onOpenExamModal },
           { label: '車牌尋找 ＆ 庫存', icon: 'search', color: '#EC4899', bg: '#FCE7F3', onPress: onOpenPlateModal },
-          { label: '車隊模式（永久）', icon: 'people', color: '#8B5CF6', bg: '#EDE9FE', onPress: onOpenFleetModal },
+          { label: '車隊', icon: 'people', color: '#8B5CF6', bg: '#EDE9FE', onPress: onOpenFleetModal },
           { label: '天氣資訊', icon: 'partly-sunny', color: '#0EA5E9', bg: '#E0F2FE', onPress: () => onSelectTab('home') },
           {
             label: '空氣品質',

@@ -1,5 +1,9 @@
 import { API_BASE, fetchWithTimeout, haversineKm } from '../services/api';
-import { searchAppleMapsNative } from '../modules/apple-map-search';
+import {
+  AppleDirectionsRoute,
+  calculateAppleDirectionsNative,
+  searchAppleMapsNative,
+} from '../modules/apple-map-search';
 import {
   Coordinate,
   HdRoadsPayload,
@@ -489,6 +493,121 @@ function mapRawTrafficSignals(raw: any): TrafficSignalNode[] {
   }));
 }
 
+function guessManeuverType(text: string, isLast: boolean): number {
+  if (isLast) return 4;
+  const t = text.toLowerCase();
+  if (/迴轉|u-turn/.test(t)) return 12;
+  if (/向左微轉|靠左|keep left|slight left/.test(t)) return 16;
+  if (/左轉|turn left/.test(t)) return 15;
+  if (/向右微轉|靠右|keep right|slight right/.test(t)) return 9;
+  if (/右轉|turn right/.test(t)) return 10;
+  return 8;
+}
+
+function findNearestCoordIndex(coords: [number, number][], target: [number, number], minIdx: number): number {
+  let bestIdx = Math.min(minIdx, Math.max(0, coords.length - 1));
+  let bestDist = Infinity;
+  for (let i = minIdx; i < coords.length; i++) {
+    const dx = coords[i][0] - target[0];
+    const dy = coords[i][1] - target[1];
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestDist) {
+      bestDist = d2;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+function computeBbox(coords: [number, number][], origin: Coordinate, dest: Coordinate): [number, number, number, number] {
+  if (!coords.length) {
+    return [
+      Math.min(origin.lon, dest.lon),
+      Math.min(origin.lat, dest.lat),
+      Math.max(origin.lon, dest.lon),
+      Math.max(origin.lat, dest.lat),
+    ];
+  }
+  let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+  for (const [lon, lat] of coords) {
+    if (lon < minLon) minLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lon > maxLon) maxLon = lon;
+    if (lat > maxLat) maxLat = lat;
+  }
+  return [minLon, minLat, maxLon, maxLat];
+}
+
+function convertAppleRouteToManeuvers(appleRoute: AppleDirectionsRoute): RouteManeuver[] {
+  const coords = appleRoute.coordinates || [];
+  const totalDistKm = Math.max(0.01, appleRoute.distanceKm || 0.01);
+  const totalDurSec = Math.max(1, appleRoute.durationSec || 1);
+  const steps = (appleRoute.steps || []).filter((s) => s.instructions && s.instructions.trim().length > 0);
+  if (!steps.length) {
+    return [
+      {
+        index: 0,
+        type: 4,
+        instruction: '沿路線前往目的地',
+        streetNames: [],
+        distanceKm: totalDistKm,
+        durationSec: totalDurSec,
+        beginShapeIndex: 0,
+        endShapeIndex: Math.max(0, coords.length - 1),
+        coordinate: coords[0] ?? null,
+      },
+    ];
+  }
+  let cursor = 0;
+  return steps.map((st, idx) => {
+    const stepCoord = Array.isArray(st.coordinate) && st.coordinate.length === 2 ? st.coordinate : coords[cursor];
+    const beginIdx = stepCoord ? findNearestCoordIndex(coords, stepCoord, cursor) : cursor;
+    cursor = beginIdx;
+    const distKm = Math.max(0, (st.distanceMeters || 0) / 1000);
+    const estDur = (distKm / totalDistKm) * totalDurSec;
+    return {
+      index: idx,
+      type: guessManeuverType(st.instructions, idx === steps.length - 1),
+      instruction: st.instructions,
+      streetNames: [],
+      distanceKm: distKm,
+      durationSec: estDur,
+      beginShapeIndex: beginIdx,
+      endShapeIndex: idx === steps.length - 1 ? Math.max(0, coords.length - 1) : beginIdx,
+      coordinate: stepCoord ?? null,
+    };
+  });
+}
+
+function reportValhallaCalibrationSample(params: {
+  vehicleType: VehicleClassId;
+  origin: Coordinate;
+  destination: Coordinate;
+  appleRoute: AppleDirectionsRoute;
+  valhallaRoute: NavigationRoute | null;
+}) {
+  if (!params.valhallaRoute) return;
+  fetchWithTimeout(
+    `${API_BASE}/api/maps/valhalla-calibrate`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vehicle_type: params.vehicleType,
+        origin_lat: params.origin.lat,
+        origin_lon: params.origin.lon,
+        dest_lat: params.destination.lat,
+        dest_lon: params.destination.lon,
+        apple_distance_km: params.appleRoute.distanceKm,
+        apple_duration_sec: params.appleRoute.durationSec,
+        valhalla_distance_km: params.valhallaRoute.distanceKm,
+        valhalla_duration_sec: params.valhallaRoute.durationSec,
+      }),
+    },
+    5000
+  ).catch(() => {});
+}
+
 export async function fetchValhallaRoute(params: {
   origin: Coordinate;
   originHeadingDeg?: number | null;
@@ -516,6 +635,18 @@ export async function fetchValhallaRoute(params: {
   const waypoints = Array.isArray(params.waypoints) ? params.waypoints : [];
   const altCount = typeof params.alternates === 'number' ? params.alternates : 2;
   const tReqStart = Date.now();
+  const useAppleForCar = params.vehicleType === 'car' && waypoints.length === 0;
+  const applePromise = useAppleForCar
+    ? calculateAppleDirectionsNative({
+        originLat: params.origin.lat,
+        originLon: params.origin.lon,
+        destLat: params.destination.lat,
+        destLon: params.destination.lon,
+        avoidTolls: params.avoidTolls,
+        avoidHighways: params.avoidHighways,
+      })
+    : Promise.resolve([] as AppleDirectionsRoute[]);
+
   const wpSig = waypoints.map((w) => `${w.lat.toFixed(4)},${w.lon.toFixed(4)}`).join(';');
   const routeCacheKey =
     originPayload.heading == null
@@ -644,6 +775,45 @@ export async function fetchValhallaRoute(params: {
     if (routeClientCache.size > 40) routeClientCache.clear();
     routeClientCache.set(routeCacheKey, { ts: Date.now(), data: builtRoute });
   }
+
+  const appleRoutes = await applePromise;
+  if (useAppleForCar && appleRoutes.length > 0) {
+    const primaryApple = appleRoutes[0];
+    reportValhallaCalibrationSample({
+      vehicleType: params.vehicleType,
+      origin: params.origin,
+      destination: params.destination,
+      appleRoute: primaryApple,
+      valhallaRoute: builtRoute,
+    });
+    const appleAlts: RouteAlternative[] = appleRoutes.slice(1).map((ar, idx) => ({
+      index: idx + 1,
+      label: ar.name ? `備選 · ${ar.name}` : `Apple 備選 ${idx + 1}`,
+      distanceKm: ar.distanceKm,
+      durationSec: ar.durationSec,
+      bbox: computeBbox(ar.coordinates, params.origin, params.destination),
+      coordinates: ar.coordinates,
+      maneuvers: convertAppleRouteToManeuvers(ar),
+      trafficSignals: builtRoute.trafficSignals,
+      trafficSignalCount: builtRoute.trafficSignalCount,
+    }));
+    return {
+      ...builtRoute,
+      engine: 'apple_mkdirections',
+      distanceKm: primaryApple.distanceKm,
+      durationSec: primaryApple.durationSec,
+      bbox: computeBbox(primaryApple.coordinates, params.origin, params.destination),
+      coordinates: primaryApple.coordinates,
+      maneuvers: convertAppleRouteToManeuvers(primaryApple),
+      alternatives: appleAlts.length > 0 ? appleAlts : builtRoute.alternatives,
+      timingMs: {
+        ...builtRoute.timingMs!,
+        totalMs: Date.now() - tReqStart,
+      },
+      fetchedAt: Date.now(),
+    };
+  }
+
   return builtRoute;
 }
 

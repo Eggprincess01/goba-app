@@ -176,7 +176,7 @@ export interface RouteAlternative {
 }
 
 export interface NavigationRoute {
-  engine: 'valhalla';
+  engine: 'valhalla' | 'apple_mkdirections';
   vehicleType: VehicleClassId;
   transitPending?: boolean;
   headingVerified?: boolean;

@@ -3,6 +3,22 @@ import MapKit
 
 public final class AppleMapSearchModule: Module {
   private var activeSearch: MKLocalSearch?
+  private var activeDirections: MKDirections?
+
+  private func extractCoords(_ polyline: MKPolyline) -> [[Double]] {
+    let count = polyline.pointCount
+    guard count > 0 else { return [] }
+    let pts = polyline.points()
+    var coords: [[Double]] = []
+    coords.reserveCapacity(count)
+    for i in 0..<count {
+      let c = pts[i].coordinate
+      if CLLocationCoordinate2DIsValid(c) {
+        coords.append([c.longitude, c.latitude])
+      }
+    }
+    return coords
+  }
 
   public func definition() -> ModuleDefinition {
     Name("AppleMapSearch")
@@ -65,6 +81,94 @@ public final class AppleMapSearchModule: Module {
           }
           promise.resolve(results)
         }
+      }
+    }
+
+    AsyncFunction("calculateDirections") { (
+      originLat: Double,
+      originLon: Double,
+      destLat: Double,
+      destLon: Double,
+      avoidTolls: Bool,
+      avoidHighways: Bool,
+      promise: Promise
+    ) in
+      DispatchQueue.main.async { [weak self] in
+        self?.activeDirections?.cancel()
+
+        let srcCoord = CLLocationCoordinate2D(latitude: originLat, longitude: originLon)
+        let dstCoord = CLLocationCoordinate2D(latitude: destLat, longitude: destLon)
+        guard CLLocationCoordinate2DIsValid(srcCoord), CLLocationCoordinate2DIsValid(dstCoord) else {
+          promise.resolve(nil)
+          return
+        }
+
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: srcCoord))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: dstCoord))
+        request.transportType = .automobile
+        request.requestsAlternateRoutes = true
+        if #available(iOS 16.0, *) {
+          request.tollPreference = avoidTolls ? .avoid : .any
+          request.highwayPreference = avoidHighways ? .avoid : .any
+        }
+
+        let directions = MKDirections(request: request)
+        self?.activeDirections = directions
+
+        directions.calculate { [weak self] response, error in
+          guard let self = self, error == nil, let mkRoutes = response?.routes, !mkRoutes.isEmpty else {
+            promise.resolve(nil)
+            return
+          }
+
+          var payloadRoutes: [[String: Any]] = []
+          for route in mkRoutes.prefix(3) {
+            let coords = self.extractCoords(route.polyline)
+            if coords.count < 2 { continue }
+
+            var stepsArr: [[String: Any]] = []
+            for step in route.steps {
+              let stepCoords = self.extractCoords(step.polyline)
+              let firstPt = stepCoords.first ?? coords.first ?? [originLon, originLat]
+              stepsArr.append([
+                "instructions": step.instructions,
+                "distanceMeters": step.distance,
+                "coordinate": firstPt,
+              ])
+            }
+
+            payloadRoutes.append([
+              "name": route.name,
+              "distanceKm": route.distance / 1000.0,
+              "durationSec": route.expectedTravelTime,
+              "coordinates": coords,
+              "steps": stepsArr,
+            ])
+          }
+
+          if payloadRoutes.isEmpty {
+            promise.resolve(nil)
+          } else {
+            promise.resolve(["routes": payloadRoutes])
+          }
+        }
+      }
+    }
+
+    AsyncFunction("openInAppleMaps") { (destLat: Double, destLon: Double, destName: String, promise: Promise) in
+      DispatchQueue.main.async {
+        let coord = CLLocationCoordinate2D(latitude: destLat, longitude: destLon)
+        guard CLLocationCoordinate2DIsValid(coord) else {
+          promise.resolve(false)
+          return
+        }
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: coord))
+        item.name = destName.isEmpty ? "目的地" : destName
+        let ok = item.openInMaps(launchOptions: [
+          MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
+        ])
+        promise.resolve(ok)
       }
     }
   }
