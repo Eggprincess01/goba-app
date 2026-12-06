@@ -228,12 +228,15 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             cam.center = { latitude: opts.center[1], longitude: opts.center[0] };
           }
           if (typeof opts.zoom === 'number') {
-            cam.zoom = opts.zoom;
-            cam.altitude = Math.max(120, Math.round(48000000 / Math.pow(2, opts.zoom)));
+            if (Platform.OS === 'ios') {
+              cam.altitude = Math.max(120, Math.round(48000000 / Math.pow(2, opts.zoom)));
+            } else {
+              cam.zoom = opts.zoom;
+            }
           }
           if (typeof opts.pitch === 'number') cam.pitch = opts.pitch;
           if (typeof opts.bearing === 'number') cam.heading = opts.bearing;
-          mapRef.current?.animateCamera(cam, { duration: opts.duration ?? 400 });
+          mapRef.current?.animateCamera(cam, { duration: opts.duration ?? 350 });
         },
         fitBounds: (
           bounds: [number, number, number, number],
@@ -1095,20 +1098,39 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     viewportSignals,
   ]);
 
+  // 剛進入導航或模擬導航時：立即一步到位放大至 3D 座艙視角，避免被後續高頻更新打斷導致放大緩慢
+  const wasActiveNavRef = useRef(false);
+  useEffect(() => {
+    if (isActiveNav && !wasActiveNavRef.current && vehicleDisplayCoord) {
+      wasActiveNavRef.current = true;
+      setIs3D(true);
+      lastCameraPushRef.current = Date.now() + 380;
+      cameraRef.current?.easeTo({
+        center: vehicleDisplayCoord,
+        zoom: 17.8,
+        pitch: 62,
+        bearing: nav.gps?.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
+        duration: 320,
+      });
+    } else if (!isActiveNav) {
+      wasActiveNavRef.current = false;
+    }
+  }, [isActiveNav, vehicleDisplayCoord?.[0], vehicleDisplayCoord?.[1]]);
+
   // 3D 車輛座艙視角
   useEffect(() => {
     if (!isActiveNav || nav.followMode !== 'course' || !vehicleDisplayCoord || !nav.gps) return;
     const now = Date.now();
-    if (now - lastCameraPushRef.current < 130) return;
+    if (now < lastCameraPushRef.current || now - lastCameraPushRef.current < 260) return;
     lastCameraPushRef.current = now;
     setIs3D(true);
     cameraRef.current?.easeTo({
       center: vehicleDisplayCoord,
       zoom: 17.8,
-      pitch: 64,
+      pitch: 62,
       bearing: nav.gps.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
       padding: COCKPIT_CAMERA_PADDING,
-      duration: 190,
+      duration: 240,
       easing: 'linear',
     });
   }, [
@@ -3550,182 +3572,46 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         </View>
       )}
 
-      {/* 多多風格車隊騎行對講懸浮 HUD：頂部車隊狀態膠囊 + 底部搶麥/切靜音/跟隨隊友操作列 */}
-      {uiState === 'navigation' && fleetState.fleet && (
-        <>
-          <View
-            style={{
-              position: 'absolute',
-              top: isActiveNav ? 104 : 62,
-              alignSelf: 'center',
-              zIndex: 26,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: 'rgba(15, 23, 42, 0.88)',
-              borderRadius: 999,
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              gap: 10,
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.18)',
-            }}
+      {/* 非導航中若已加入車隊：右下/左上不遮擋主畫面的精簡車隊膠囊 */}
+      {uiState === 'navigation' && !isActiveNav && fleetState.fleet && (
+        <View
+          style={{
+            position: 'absolute',
+            top: 108,
+            left: 16,
+            zIndex: 26,
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(15, 23, 42, 0.88)',
+            borderRadius: 999,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            gap: 8,
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.18)',
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setFleetModalOpen(true)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setFleetModalOpen(true)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Ionicons name="people" size={14} color="#F472B6" />
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                {fleetState.fleet.members.length} 人 · 暗號 {fleetState.fleet.code}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() =>
-                Share.share({
-                  message: `加入我的 GOBA 車隊「${fleetState.fleet?.name}」，邀請碼：${fleetState.fleet?.code}`,
-                }).catch(() => {})
-              }
-            >
-              <Ionicons name="share-outline" size={15} color="#93C5FD" />
-            </TouchableOpacity>
-          </View>
-
-          {isActiveNav && (
-            <View
-              style={{
-                position: 'absolute',
-                left: 16,
-                right: 16,
-                bottom: 24,
-                zIndex: 26,
-                backgroundColor: 'rgba(15, 23, 42, 0.90)',
-                borderRadius: 28,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.16)',
-              }}
-            >
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  if (fleetState.fleet?.voice_mode === 'open') {
-                    fleetState.setOpenMicMuted((m) => !m);
-                  } else {
-                    setFleetModalOpen(true);
-                  }
-                }}
-                style={{ flex: 1, alignItems: 'center', gap: 2 }}
-              >
-                <Ionicons
-                  name={
-                    fleetState.fleet.voice_mode === 'open'
-                      ? fleetState.openMicMuted
-                        ? 'volume-mute-outline'
-                        : 'headset-outline'
-                      : 'radio-outline'
-                  }
-                  size={18}
-                  color="#E2E8F0"
-                />
-                <Text style={{ color: '#E2E8F0', fontSize: 11, fontWeight: '700' }}>
-                  {fleetState.fleet.voice_mode === 'open'
-                    ? fleetState.openMicMuted
-                      ? '已靜音'
-                      : '切靜音'
-                    : '通話模式'}
-                </Text>
-              </TouchableOpacity>
-
-              {fleetState.fleet.voice_mode === 'open' ? (
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => fleetState.setOpenMicMuted((m) => !m)}
-                  style={{
-                    width: 68,
-                    height: 68,
-                    marginTop: -22,
-                    borderRadius: 34,
-                    backgroundColor: fleetState.openMicMuted ? '#64748B' : '#16A34A',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 3,
-                    borderColor: '#FFFFFF',
-                  }}
-                >
-                  <Ionicons name={fleetState.openMicMuted ? 'mic-off' : 'mic'} size={24} color="#FFFFFF" />
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', marginTop: 1 }}>
-                    {fleetState.openMicMuted ? '靜音中' : '自由麥'}
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  disabled={fleetState.fleet.voice_mode === 'leader_only' && !fleetState.isLeader}
-                  onPressIn={fleetState.startPttRecording}
-                  onPressOut={fleetState.stopAndSendPtt}
-                  style={{
-                    width: 68,
-                    height: 68,
-                    marginTop: -22,
-                    borderRadius: 34,
-                    backgroundColor:
-                      fleetState.fleet.voice_mode === 'leader_only' && !fleetState.isLeader
-                        ? '#64748B'
-                        : fleetState.isRecordingPtt
-                        ? '#DC2626'
-                        : '#2563EB',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 3,
-                    borderColor: fleetState.isRecordingPtt ? '#FCA5A5' : '#FFFFFF',
-                  }}
-                >
-                  <Ionicons
-                    name={fleetState.isRecordingPtt ? 'mic' : 'mic-outline'}
-                    size={24}
-                    color="#FFFFFF"
-                  />
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', marginTop: 1 }}>
-                    {fleetState.fleet.voice_mode === 'leader_only' && !fleetState.isLeader
-                      ? '僅隊長'
-                      : fleetState.isRecordingPtt
-                      ? '說話中'
-                      : '搶麥'}
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  const others = (fleetState.fleet?.members || []).filter(
-                    (m) => m.member_id !== fleetState.memberId && m.lat != null && m.lon != null
-                  );
-                  if (others.length > 0 && others[0].lat != null && others[0].lon != null) {
-                    nav.setFollowMode('free');
-                    cameraRef.current?.easeTo({
-                      center: [others[0].lon, others[0].lat],
-                      zoom: 15.5,
-                      duration: 500,
-                    });
-                  } else {
-                    setFleetModalOpen(true);
-                  }
-                }}
-                style={{ flex: 1, alignItems: 'center', gap: 2 }}
-              >
-                <Ionicons name="navigate-circle-outline" size={18} color="#93C5FD" />
-                <Text style={{ color: '#E2E8F0', fontSize: 11, fontWeight: '700' }}>跟隨隊友</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </>
+            <Ionicons name="people" size={14} color="#F472B6" />
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+              {fleetState.fleet.members.length} 人 · 暗號 {fleetState.fleet.code}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() =>
+              Share.share({
+                message: `加入我的 GOBA 車隊「${fleetState.fleet?.name}」，邀請碼：${fleetState.fleet?.code}`,
+              }).catch(() => {})
+            }
+          >
+            <Ionicons name="share-outline" size={14} color="#93C5FD" />
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* 高德風格右側垂直路線進度條（僅在正式導航時顯示） */}
@@ -5185,8 +5071,137 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       borderColor: isNight
                         ? 'rgba(255, 255, 255, 0.14)'
                         : 'rgba(15, 23, 42, 0.08)',
+                      gap: 10,
                     }}
                   >
+                    {/* 整合型多多風格車隊對講列（位於底部導航卡上方，完全不遮擋 × 取消導航與剩餘資訊） */}
+                    {fleetState.fleet && (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          backgroundColor: isNight
+                            ? 'rgba(30, 41, 59, 0.90)'
+                            : 'rgba(241, 245, 249, 0.95)',
+                          borderRadius: 16,
+                          paddingHorizontal: 10,
+                          paddingVertical: 7,
+                          gap: 8,
+                        }}
+                      >
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => setFleetModalOpen(true)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}
+                        >
+                          <Ionicons name="people" size={14} color="#EC4899" />
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '800',
+                              color: isNight ? '#F8FAFC' : '#0F172A',
+                            }}
+                          >
+                            {fleetState.fleet.members.length}人 · {fleetState.fleet.code}
+                          </Text>
+                        </TouchableOpacity>
+
+                        {fleetState.fleet.voice_mode === 'open' ? (
+                          <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={() => fleetState.setOpenMicMuted((m) => !m)}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 5,
+                              backgroundColor: fleetState.openMicMuted ? '#64748B' : '#16A34A',
+                              borderRadius: 999,
+                              paddingHorizontal: 12,
+                              paddingVertical: 6,
+                            }}
+                          >
+                            <Ionicons
+                              name={fleetState.openMicMuted ? 'mic-off' : 'mic'}
+                              size={15}
+                              color="#FFFFFF"
+                            />
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                              {fleetState.openMicMuted ? '已靜音' : '自由麥'}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <TouchableOpacity
+                            activeOpacity={0.85}
+                            disabled={fleetState.fleet.voice_mode === 'leader_only' && !fleetState.isLeader}
+                            onPressIn={fleetState.startPttRecording}
+                            onPressOut={fleetState.stopAndSendPtt}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 5,
+                              backgroundColor:
+                                fleetState.fleet.voice_mode === 'leader_only' && !fleetState.isLeader
+                                  ? '#64748B'
+                                  : fleetState.isRecordingPtt
+                                  ? '#DC2626'
+                                  : '#2563EB',
+                              borderRadius: 999,
+                              paddingHorizontal: 14,
+                              paddingVertical: 6,
+                            }}
+                          >
+                            <Ionicons
+                              name={fleetState.isRecordingPtt ? 'mic' : 'mic-outline'}
+                              size={15}
+                              color="#FFFFFF"
+                            />
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                              {fleetState.fleet.voice_mode === 'leader_only' && !fleetState.isLeader
+                                ? '僅隊長'
+                                : fleetState.isRecordingPtt
+                                ? '說話中…'
+                                : '搶麥'}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => {
+                            const others = (fleetState.fleet?.members || []).filter(
+                              (m) => m.member_id !== fleetState.memberId && m.lat != null && m.lon != null
+                            );
+                            if (others.length > 0 && others[0].lat != null && others[0].lon != null) {
+                              nav.setFollowMode('free');
+                              cameraRef.current?.easeTo({
+                                center: [others[0].lon, others[0].lat],
+                                zoom: 15.8,
+                                duration: 350,
+                              });
+                            } else {
+                              setFleetModalOpen(true);
+                            }
+                          }}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingHorizontal: 8,
+                            paddingVertical: 5,
+                            borderRadius: 999,
+                            backgroundColor: isNight ? 'rgba(59,130,246,0.2)' : 'rgba(37,99,235,0.1)',
+                          }}
+                        >
+                          <Ionicons name="navigate-circle-outline" size={14} color={isNight ? '#93C5FD' : '#2563EB'} />
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: isNight ? '#93C5FD' : '#2563EB' }}>
+                            隊友
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       {/* 左側：高德風格 × 結束導航按鈕 */}
                       <TouchableOpacity
