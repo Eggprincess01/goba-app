@@ -18,6 +18,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   Vibration,
   View,
 } from 'react-native';
@@ -106,6 +107,7 @@ import {
   geocodeTaiwanAddress,
   getManeuverIconName,
   mapApiPerfCounters,
+  reportTripCalibration,
   reverseGeocodeLocation,
   reviewAdminFeedback,
   searchUnifiedPlaces,
@@ -213,6 +215,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   onTabBarVisibilityChange,
   onClose,
 }) => {
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const isLandscape = winWidth > winHeight;
   const mapRef = useRef<MapView>(null);
   const cameraRef = useMemo(
     () => ({
@@ -812,17 +816,37 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       const rec = tripTrackRef.current;
       tripTrackRef.current = null;
       if (rec.points.length >= 2) {
+        const endedAt = Date.now();
         const distKm = nav.route?.distanceKm ?? 0.5;
+        const actualDurSec = Math.round((endedAt - rec.startedAt) / 1000);
         appendTripRecord({
           id: `trip-${rec.startedAt}`,
           destName: rec.destName,
           startedAt: rec.startedAt,
-          endedAt: Date.now(),
+          endedAt,
           distanceKm: distKm,
           movingSec: Math.round(rec.movingSec),
           stoppedSec: Math.round(rec.stoppedSec),
           points: rec.points,
         }).then(setTripHistory);
+
+        // 真實行駛（非模擬導航）回傳多維度路況樣本（實測耗時、紅燈停等、偏離次數）訓練 Valhalla
+        if (!nav.isSimulating && distKm >= 0.4 && actualDurSec >= 60 && nav.route) {
+          const firstPt = rec.points[0];
+          const lastPt = rec.points[rec.points.length - 1];
+          reportTripCalibration({
+            vehicle_type: nav.route.vehicleType,
+            predicted_duration_sec: nav.route.durationSec,
+            actual_duration_sec: actualDurSec,
+            stopped_sec: Math.round(rec.stoppedSec),
+            distance_km: distKm,
+            reroute_count: nav.rerouteCount,
+            origin_lat: firstPt.lat,
+            origin_lon: firstPt.lon,
+            dest_lat: lastPt.lat,
+            dest_lon: lastPt.lon,
+          });
+        }
       }
     }
   }, [isActiveNav, nav.gps?.lat, nav.gps?.lon]);
@@ -2573,7 +2597,13 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       )}
 
       {/* ==================== 頂部區塊（依四大狀態切換） ==================== */}
-      <SafeAreaView style={styles.topOverlay} pointerEvents="box-none">
+      <SafeAreaView
+        style={[
+          styles.topOverlay,
+          isLandscape && { maxWidth: Math.min(440, Math.round(winWidth * 0.46)), right: undefined },
+        ]}
+        pointerEvents="box-none"
+      >
         {/* 狀態 1：Browse（Apple Maps 極簡風格：頂部僅保留左上角氣溫膠囊，搜尋列移至底部卡片） */}
         {uiState === 'browse' && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -3686,6 +3716,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       {/* 高德風格右側垂直路線進度條（僅在正式導航時顯示） */}
       {uiState === 'navigation' && isActiveNav && (
         <RouteProgressBar
+          isLandscape={isLandscape}
           progressRatio={
             (nav.route?.distanceKm ?? 0) > 0
               ? Math.max(
@@ -3713,7 +3744,11 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           {...sheetPanResponder.panHandlers}
           style={[
             styles.bottomSheetOuter,
-            embeddedInTab && uiState === 'browse' && { bottom: 92 },
+            embeddedInTab && uiState === 'browse' && { bottom: isLandscape ? 78 : 92 },
+            isLandscape && {
+              bottom: embeddedInTab && uiState === 'browse' ? 78 : 12,
+              maxWidth: Math.min(460, Math.round(winWidth * 0.5)),
+            },
           ]}
         >
           <LiquidGlassSurface

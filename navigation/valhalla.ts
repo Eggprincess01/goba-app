@@ -648,6 +648,29 @@ function reportValhallaCalibrationSample(params: {
   ).catch(() => {});
 }
 
+export function reportTripCalibration(payload: {
+  vehicle_type: VehicleClassId;
+  predicted_duration_sec: number;
+  actual_duration_sec: number;
+  stopped_sec: number;
+  distance_km: number;
+  reroute_count: number;
+  origin_lat: number;
+  origin_lon: number;
+  dest_lat: number;
+  dest_lon: number;
+}) {
+  fetchWithTimeout(
+    `${API_BASE}/api/maps/trip-calibrate`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    5000
+  ).catch(() => {});
+}
+
 export async function fetchValhallaRoute(params: {
   origin: Coordinate;
   originHeadingDeg?: number | null;

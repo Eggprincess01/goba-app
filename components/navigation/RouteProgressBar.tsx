@@ -6,6 +6,7 @@ interface RouteProgressBarProps {
   /** 0 (剛出發) 到 1 (已抵達) */
   progressRatio: number;
   remainingTrafficSignalCount: number;
+  isLandscape?: boolean;
   onPress?: () => void;
 }
 
@@ -13,14 +14,14 @@ interface RouteProgressBarProps {
  * 高德風格右側垂直路線進度條（顯示行程進度、剩餘路線、紅綠燈提示點與終點；點擊可切換總覽）
  */
 export const RouteProgressBar: React.FC<RouteProgressBarProps> = React.memo(
-  ({ progressRatio, remainingTrafficSignalCount, onPress }) => {
+  ({ progressRatio, remainingTrafficSignalCount, isLandscape = false, onPress }) => {
     const clamped = Math.max(0, Math.min(1, progressRatio));
     const remainingPct = Math.round((1 - clamped) * 100);
     const cursorBottomPct = Math.round(clamped * 100);
 
     return (
       <TouchableOpacity
-        style={s.container}
+        style={[s.container, isLandscape && { top: 64, height: 150 }]}
         onPress={onPress}
         activeOpacity={onPress ? 0.78 : 1}
         disabled={!onPress}
