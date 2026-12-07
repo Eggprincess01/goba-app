@@ -8,7 +8,8 @@ on:
 jobs:
   build-ipa:
     name: Build Unsigned IPA for iOS
-    runs-on: macos-15
+    runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
