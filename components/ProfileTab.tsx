@@ -4,10 +4,12 @@ import {
   Alert,
   Image,
   Linking,
+  Platform,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { styles } from '../styles/theme';
@@ -24,6 +26,7 @@ interface ProfileTabProps {
   cloudSyncStatus: string;
   isSyncingCloud: boolean;
   onGoogleLogin: () => void;
+  onAppleLogin: () => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
   onOpenAccountSettings: () => void;
@@ -42,6 +45,7 @@ export function ProfileTab({
   cloudSyncStatus,
   isSyncingCloud,
   onGoogleLogin,
+  onAppleLogin,
   onLogout,
   onDeleteAccount,
   onOpenAccountSettings,
@@ -130,6 +134,16 @@ export function ProfileTab({
               </>
             )}
           </TouchableOpacity>
+
+          {Platform.OS === 'ios' && (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={14}
+              style={{ width: '100%', height: 48, marginTop: 10 }}
+              onPress={onAppleLogin}
+            />
+          )}
         </BlurView>
       )}
 

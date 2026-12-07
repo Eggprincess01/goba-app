@@ -8,6 +8,7 @@ import {
 } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 import { API_BASE, fetchWithTimeout } from '../services/api';
 import { GpsSnapshot, VehicleClassId } from './types';
 
@@ -240,19 +241,40 @@ export function useFleetMode(options: {
             onError: () => void setFleetAudioMode(fleet?.voice_mode === 'open' ? 'record' : 'mix'),
           });
         } else if (msg.audio_b64) {
+          let tempUri: string | null = null;
           try {
             await setFleetAudioMode('duck_play');
-            const dataUri = `data:${msg.mime_type || 'audio/m4a'};base64,${msg.audio_b64}`;
-            const player = createAudioPlayer({ uri: dataUri });
-            const sub = player.addListener('playbackStatusUpdate', (status) => {
-              if (status.didJustFinish) {
-                sub.remove();
-                player.remove();
-                void setFleetAudioMode(fleet?.voice_mode === 'open' ? 'record' : 'mix');
-              }
+            let playUri = `data:${msg.mime_type || 'audio/m4a'};base64,${msg.audio_b64}`;
+            if (FileSystem.cacheDirectory) {
+              tempUri = `${FileSystem.cacheDirectory}fleet_msg_${msg.id}.m4a`;
+              await FileSystem.writeAsStringAsync(tempUri, msg.audio_b64, {
+                encoding: FileSystem.EncodingType.Base64,
+              });
+              playUri = tempUri;
+            }
+            await new Promise<void>((resolve) => {
+              const player = createAudioPlayer({ uri: playUri });
+              let cleaned = false;
+              const cleanup = () => {
+                if (cleaned) return;
+                cleaned = true;
+                try { sub.remove(); } catch {}
+                try { player.remove(); } catch {}
+                if (tempUri) FileSystem.deleteAsync(tempUri, { idempotent: true }).catch(() => {});
+                resolve();
+              };
+              const safetyTimer = setTimeout(cleanup, Math.max(4000, (msg.duration_ms || 4000) + 3500));
+              const sub = player.addListener('playbackStatusUpdate', (status) => {
+                if (status.didJustFinish) {
+                  clearTimeout(safetyTimer);
+                  cleanup();
+                }
+              });
+              player.play();
             });
-            player.play();
+            void setFleetAudioMode(fleet?.voice_mode === 'open' ? 'record' : 'mix');
           } catch {
+            if (tempUri) FileSystem.deleteAsync(tempUri, { idempotent: true }).catch(() => {});
             void setFleetAudioMode(fleet?.voice_mode === 'open' ? 'record' : 'mix');
           }
         }

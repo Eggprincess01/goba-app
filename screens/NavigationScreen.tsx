@@ -23,6 +23,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Speech from 'expo-speech';
+import { setAudioModeAsync } from 'expo-audio';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, {
   Marker as RNMarker,
@@ -255,6 +256,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               animated: (opts?.duration ?? 400) > 0,
             }
           );
+          if (opts?.pitch === 0 || opts?.bearing === 0) {
+            setTimeout(() => {
+              mapRef.current?.animateCamera(
+                { pitch: opts?.pitch ?? 0, heading: opts?.bearing ?? 0 },
+                { duration: 250 }
+              );
+            }, 60);
+          }
         },
       },
     }),
@@ -608,13 +617,38 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     const routeCoords = isActiveNav ? nav.route?.coordinates : undefined;
     const isNearRoute = (clat: number, clon: number) => {
       if (!routeCoords || routeCoords.length === 0) return true;
-      for (let i = 0; i < routeCoords.length; i += 2) {
-        const [rlon, rlat] = routeCoords[i];
-        if (Math.abs(rlat - clat) < 0.0006 && Math.abs(rlon - clon) < 0.0006) {
-          if (haversineKm(rlat, rlon, clat, clon) * 1000 <= 45) return true;
-        }
+      const cosLat = Math.cos((clat * Math.PI) / 180);
+      const toX = (lon: number) => (lon - clon) * 111320 * cosLat;
+      const toY = (lat: number) => (lat - clat) * 110540;
+      for (let i = 0; i < routeCoords.length - 1; i++) {
+        const ax = toX(routeCoords[i][0]);
+        const ay = toY(routeCoords[i][1]);
+        const bx = toX(routeCoords[i + 1][0]);
+        const by = toY(routeCoords[i + 1][1]);
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len2 = dx * dx + dy * dy;
+        const t = len2 > 0 ? Math.max(0, Math.min(1, (-ax * dx - ay * dy) / len2)) : 0;
+        const px = ax + t * dx;
+        const py = ay + t * dy;
+        if (px * px + py * py <= 45 * 45) return true;
       }
       return false;
+    };
+
+    const speakCamWithDuck = (text: string, callbacks?: { onDone?: () => void; onStopped?: () => void; onError?: () => void }) => {
+      void setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+        shouldPlayInBackground: true,
+        interruptionMode: 'duckOthers',
+        shouldRouteThroughEarpiece: false,
+      }).catch(() => {});
+      Speech.speak(text, {
+        language: 'zh-TW',
+        rate: 0.92,
+        ...callbacks,
+      });
     };
 
     const maxDetectM = Math.min(950, Math.max(350, cameraLeadM + 350));
@@ -635,7 +669,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           rec.tierPass = true;
           announcedCamsRef.current[cam.id] = rec;
           if (nav.voiceEnabled) {
-            Speech.speak('通過', { language: 'zh-TW', rate: 0.92 });
+            speakCamWithDuck('通過');
           }
           continue;
         }
@@ -651,7 +685,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         rec.tierPass = true;
         announcedCamsRef.current[cam.id] = rec;
         if (nav.voiceEnabled) {
-          Speech.speak('通過', { language: 'zh-TW', rate: 0.92 });
+          speakCamWithDuck('通過');
         }
         continue;
       }
@@ -709,9 +743,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         rec.speakingIntro = true;
         announcedCamsRef.current[camId] = rec;
         if (isOverspeed) Vibration.vibrate([0, 120, 80, 120]);
-        Speech.speak(`${typeLabel}${limitPart}${overspeedPart}`, {
-          language: 'zh-TW',
-          rate: 0.92,
+        speakCamWithDuck(`${typeLabel}${limitPart}${overspeedPart}`, {
           onDone: () => {
             rec.speakingIntro = false;
             setTimeout(() => {
@@ -722,7 +754,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                   ? Math.round(snap.distM / 50) * 50
                   : Math.round(snap.distM / 10) * 10;
               if (snap.distM <= 225) rec.tier200 = true;
-              Speech.speak(`${liveDist}公尺`, { language: 'zh-TW', rate: 0.92 });
+              speakCamWithDuck(`${liveDist}公尺`);
             }, 220);
           },
           onStopped: () => {
@@ -738,9 +770,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         rec.tier200 = true;
         announcedCamsRef.current[camId] = rec;
         if (isOverspeed) Vibration.vibrate([0, 140, 80, 140]);
-        Speech.speak(
-          firstTime ? `${typeLabel}${limitPart}，200公尺${overspeedPart}` : `200公尺${overspeedPart}`,
-          { language: 'zh-TW', rate: 0.92 }
+        speakCamWithDuck(
+          firstTime ? `${typeLabel}${limitPart}，200公尺${overspeedPart}` : `200公尺${overspeedPart}`
         );
       } else if (!rec.speakingIntro && bestDistM <= 120 && bestDistM > 12 && !rec.tier100) {
         rec.tierInitial = true;
@@ -748,7 +779,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         rec.tier100 = true;
         announcedCamsRef.current[camId] = rec;
         Vibration.vibrate([0, 90]);
-        Speech.speak(`100公尺${overspeedPart}`, { language: 'zh-TW', rate: 0.92 });
+        speakCamWithDuck(`100公尺${overspeedPart}`);
       }
     }
   }, [shendunEnabled, cameraLeadM, isActiveNav, nav.route?.coordinates, nav.gps?.lat, nav.gps?.lon, nav.gps?.headingDeg, nav.speedKmh, nav.voiceEnabled, speedCameras]);
@@ -1884,6 +1915,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         style={styles.map}
         provider={Platform.OS === 'ios' ? PROVIDER_DEFAULT : PROVIDER_GOOGLE}
         userInterfaceStyle={isNight ? 'dark' : 'light'}
+        mapPadding={isActiveNav ? { top: 155, right: 20, bottom: 135, left: 20 } : undefined}
         showsUserLocation={nav.gpsPermission === 'granted' && uiState !== 'navigation'}
         showsMyLocationButton={false}
         showsCompass

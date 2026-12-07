@@ -652,6 +652,54 @@ export async function fetchUserFavorites(token: string): Promise<UserFavoriteIte
   return Array.isArray(data.favorites) ? data.favorites : Array.isArray(data) ? data : [];
 }
 
+export async function registerPushToken(
+  token: string,
+  expoPushToken: string,
+  platform: string
+): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      `${API_BASE}/api/push/register`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ expo_push_token: expoPushToken, platform }),
+      },
+      6000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function loginWithApple(params: {
+  identityToken: string;
+  fullName?: string;
+  email?: string;
+}): Promise<{ token: string; user: UserProfile } | null> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/auth/apple`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identity_token: params.identityToken,
+        full_name: params.fullName || '',
+        email: params.email || '',
+      }),
+    },
+    10000
+  );
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data?.token || !data?.user) return null;
+  return { token: data.token, user: data.user };
+}
+
 export async function deleteAccount(token: string): Promise<boolean> {
   const res = await fetchWithTimeout(
     `${API_BASE}/api/auth/delete-account`,

@@ -26,6 +26,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import * as Location from 'expo-location';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Notifications from 'expo-notifications';
 
 import { styles } from './styles/theme';
 import {
@@ -57,6 +59,8 @@ import {
   fetchLiveOilPrices,
   fetchAuthMe,
   logoutAuth,
+  loginWithApple,
+  registerPushToken,
   deleteAccount,
   searchLivePlates,
   fetchExamSlots,
@@ -518,7 +522,7 @@ export default function App() {
     }
   };
 
-  // -------------------- Google 一鍵登入 / 登出 --------------------
+  // -------------------- Google / Apple 一鍵登入 / 登出 --------------------
   const handleGoogleLogin = async () => {
     setIsLoadingAuth(true);
     try {
@@ -533,6 +537,82 @@ export default function App() {
       setIsLoadingAuth(false);
     }
   };
+
+  const handleAppleLogin = async () => {
+    if (Platform.OS !== 'ios') return;
+    setIsLoadingAuth(true);
+    try {
+      const cred = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+      if (!cred.identityToken) {
+        Alert.alert('登入失敗', '無法取得 Apple 授權憑證，請重試。');
+        return;
+      }
+      const fullName = [cred.fullName?.familyName, cred.fullName?.givenName].filter(Boolean).join('').trim();
+      const authRes = await loginWithApple({
+        identityToken: cred.identityToken,
+        fullName,
+        email: cred.email || '',
+      });
+      if (!authRes) {
+        Alert.alert('登入驗證失敗', 'Apple 帳號驗證未通過，請稍後再試。');
+        return;
+      }
+      await setSecureToken(authRes.token);
+      const profile = await syncBackendAccount(
+        authRes.token,
+        vehicles,
+        refuelLogs,
+        maintLogs,
+        prefs,
+        region,
+        localUpdatedAtRef.current
+      );
+      if (profile) {
+        Alert.alert('登入成功 🎉', `歡迎回來，${profile.name}！`);
+      }
+    } catch (err: any) {
+      if (err?.code !== 'ERR_REQUEST_CANCELED') {
+        Alert.alert('Apple 登入異常', getReadableError(err, '請稍後再試'));
+      }
+    } finally {
+      setIsLoadingAuth(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user || !sessionToken) return;
+    let active = true;
+    (async () => {
+      try {
+        const perm = await Notifications.getPermissionsAsync();
+        let finalStatus = perm.status;
+        if (finalStatus !== 'granted') {
+          const req = await Notifications.requestPermissionsAsync();
+          finalStatus = req.status;
+        }
+        if (finalStatus !== 'granted' || !active) return;
+        const projectId =
+          (Constants.expoConfig?.extra as any)?.eas?.projectId ||
+          (Constants.easConfig as any)?.projectId;
+        const tokRes = await Notifications.getExpoPushTokenAsync(
+          projectId ? { projectId } : undefined
+        );
+        if (tokRes?.data && active) {
+          await registerPushToken(sessionToken, tokRes.data, Platform.OS);
+        }
+      } catch {
+        // ignore in simulator / unsupported env
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.email, sessionToken]);
 
   const handleLogout = () => {
     Alert.alert('登出確認', '確定要登出當前帳號嗎？', [
@@ -1142,6 +1222,7 @@ export default function App() {
                 cloudSyncStatus={cloudSyncStatus}
                 isSyncingCloud={isSyncingCloud}
                 onGoogleLogin={handleGoogleLogin}
+                onAppleLogin={handleAppleLogin}
                 onLogout={handleLogout}
                 onDeleteAccount={handleDeleteAccount}
                 onOpenAccountSettings={() => {
