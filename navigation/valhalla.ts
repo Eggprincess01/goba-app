@@ -507,14 +507,57 @@ function mapRawTrafficSignals(raw: any): TrafficSignalNode[] {
   }));
 }
 
-function guessManeuverType(text: string, isLast: boolean): number {
+function computeSegmentBearing(a: [number, number], b: [number, number]): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLon = toRad(b[0] - a[0]);
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function guessManeuverType(
+  text: string,
+  isLast: boolean,
+  coords?: [number, number][],
+  shapeIdx?: number
+): number {
   if (isLast) return 4;
   const t = text.toLowerCase();
-  if (/迴轉|u-turn/.test(t)) return 12;
-  if (/向左微轉|靠左|keep left|slight left/.test(t)) return 16;
-  if (/左轉|turn left/.test(t)) return 15;
+  if (/迴轉|掉頭|u-turn/.test(t)) return 12;
+
+  // 1. 優先以實際折線幾何轉向角判定（最準確，不受「靠左後右轉」等文字干擾）
+  if (coords && typeof shapeIdx === 'number' && shapeIdx > 0 && shapeIdx < coords.length - 1) {
+    let prevIdx = shapeIdx - 1;
+    while (prevIdx > 0 && haversineKm(coords[prevIdx][1], coords[prevIdx][0], coords[shapeIdx][1], coords[shapeIdx][0]) < 0.012) {
+      prevIdx -= 1;
+    }
+    let nextIdx = shapeIdx + 1;
+    while (nextIdx < coords.length - 1 && haversineKm(coords[shapeIdx][1], coords[shapeIdx][0], coords[nextIdx][1], coords[nextIdx][0]) < 0.012) {
+      nextIdx += 1;
+    }
+    const inDist = haversineKm(coords[prevIdx][1], coords[prevIdx][0], coords[shapeIdx][1], coords[shapeIdx][0]);
+    const outDist = haversineKm(coords[shapeIdx][1], coords[shapeIdx][0], coords[nextIdx][1], coords[nextIdx][0]);
+    if (inDist >= 0.005 && outDist >= 0.005) {
+      const inB = computeSegmentBearing(coords[prevIdx], coords[shapeIdx]);
+      const outB = computeSegmentBearing(coords[shapeIdx], coords[nextIdx]);
+      const delta = ((outB - inB + 540) % 360) - 180; // + = 右轉, - = 左轉
+      if (Math.abs(delta) >= 145) return 12;
+      if (delta >= 38) return delta >= 115 ? 11 : 10;
+      if (delta <= -38) return delta <= -115 ? 14 : 15;
+      if (delta >= 16) return 9;
+      if (delta <= -16) return 16;
+    }
+  }
+
+  // 2. 文字備援：先比對明確「右轉/左轉」，最後才比對車道維持「靠右/靠左」
+  const rightTurnIdx = Math.max(t.lastIndexOf('右轉'), t.lastIndexOf('向右轉'), t.lastIndexOf('turn right'));
+  const leftTurnIdx = Math.max(t.lastIndexOf('左轉'), t.lastIndexOf('向左轉'), t.lastIndexOf('turn left'));
+  if (rightTurnIdx >= 0 && rightTurnIdx > leftTurnIdx) return 10;
+  if (leftTurnIdx >= 0 && leftTurnIdx > rightTurnIdx) return 15;
   if (/向右微轉|靠右|keep right|slight right/.test(t)) return 9;
-  if (/右轉|turn right/.test(t)) return 10;
+  if (/向左微轉|靠左|keep left|slight left/.test(t)) return 16;
   return 8;
 }
 
@@ -582,7 +625,7 @@ function convertAppleRouteToManeuvers(appleRoute: AppleDirectionsRoute): RouteMa
     const estDur = (distKm / totalDistKm) * totalDurSec;
     maneuvers.push({
       index: maneuvers.length,
-      type: guessManeuverType(st.instructions, false),
+      type: guessManeuverType(st.instructions, false, coords, beginIdx),
       instruction: st.instructions,
       streetNames: [],
       distanceKm: distKm,
