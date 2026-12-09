@@ -99,6 +99,8 @@ interface GarageModalsProps {
   totalFuelLiters: number;
   refuelLogs: RefuelLog[];
   maintLogs: MaintLog[];
+  onDeleteRefuelLog?: (id: string) => void;
+  onDeleteMaintLog?: (id: string) => void;
   // 新增車輛
   addVehicleModalVisible: boolean;
   onCloseAddVehicleModal: () => void;
@@ -189,6 +191,8 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
   totalFuelLiters,
   refuelLogs,
   maintLogs,
+  onDeleteRefuelLog,
+  onDeleteMaintLog,
   addVehicleModalVisible,
   onCloseAddVehicleModal,
   newVehicleCategory,
@@ -678,7 +682,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
 
           <View style={styles.quotaRow}>
             <View style={styles.quotaCol}>
-              <Text style={styles.quotaVal}>${totalFuelSpent}</Text>
+              <Text style={styles.quotaVal}>${totalFuelSpent.toLocaleString()}</Text>
               <Text style={styles.quotaLbl}>實付油資</Text>
             </View>
             <View style={styles.oilColDivider} />
@@ -710,20 +714,27 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                         {log.date} • {log.liters}L • 里程 {log.odometer} km
                       </Text>
                     </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontWeight: '900', color: '#BE185D' }}>
-                        NT$ {log.paidAmount}
-                      </Text>
-                      {log.originalAmount > log.paidAmount && (
-                        <Text style={{ fontSize: 10, color: '#059669' }}>
-                          省 ${Math.round(log.originalAmount - log.paidAmount)}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ fontWeight: '900', color: '#BE185D' }}>
+                          NT$ {log.paidAmount}
                         </Text>
+                        {log.originalAmount > log.paidAmount && (
+                          <Text style={{ fontSize: 10, color: '#059669' }}>
+                            省 ${Math.round(log.originalAmount - log.paidAmount)}
+                          </Text>
+                        )}
+                        {log.kmPerLiter ? (
+                          <Text style={{ fontSize: 11, color: '#059669', fontWeight: '700' }}>
+                            {log.kmPerLiter} km/L
+                          </Text>
+                        ) : null}
+                      </View>
+                      {onDeleteRefuelLog && (
+                        <TouchableOpacity onPress={() => onDeleteRefuelLog(log.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                          <Ionicons name="trash-outline" size={16} color="#9CA3AF" />
+                        </TouchableOpacity>
                       )}
-                      {log.kmPerLiter ? (
-                        <Text style={{ fontSize: 11, color: '#059669', fontWeight: '700' }}>
-                          {log.kmPerLiter} km/L
-                        </Text>
-                      ) : null}
                     </View>
                   </View>
                 ))}
@@ -735,7 +746,14 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                         {m.date} • {m.items.map((x) => x.name).join('、')}
                       </Text>
                     </View>
-                    <Text style={{ fontWeight: '900', color: '#5B2333' }}>NT$ {m.totalCost}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Text style={{ fontWeight: '900', color: '#5B2333' }}>NT$ {m.totalCost.toLocaleString()}</Text>
+                      {onDeleteMaintLog && (
+                        <TouchableOpacity onPress={() => onDeleteMaintLog(m.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                          <Ionicons name="trash-outline" size={16} color="#9CA3AF" />
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
                 ))}
               </>

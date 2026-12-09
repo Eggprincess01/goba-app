@@ -13,13 +13,16 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { styles } from '../styles/theme';
-import { RegionInfo, UserProfile } from '../services/api';
+import { RegionInfo, UserProfile, UserTaskItem } from '../services/api';
 
 interface ProfileTabProps {
   appVersion: string;
   user: UserProfile | null;
   displayName: string;
   userTasksCount: number;
+  userTasks?: UserTaskItem[];
+  onToggleTask?: (taskId: string) => void;
+  onDeleteTask?: (taskId: string) => void;
   userFavorites: any[];
   isLoadingAuth: boolean;
   region: RegionInfo;
@@ -39,6 +42,9 @@ export function ProfileTab({
   user,
   displayName,
   userTasksCount,
+  userTasks = [],
+  onToggleTask,
+  onDeleteTask,
   userFavorites,
   isLoadingAuth,
   region,
@@ -100,6 +106,62 @@ export function ProfileTab({
               <Text style={styles.logoutBtnText}>登出此帳號</Text>
             </TouchableOpacity>
           </BlurView>
+
+          {userTasks.length > 0 && (
+            <BlurView intensity={65} tint="light" style={styles.glassCard}>
+              <Text style={styles.oilCardTitle}>📋 我的監控任務 ({userTasks.length})</Text>
+              <View style={{ gap: 8, marginTop: 10 }}>
+                {userTasks.map((t: any, idx: number) => {
+                  const tid = String(t.id || idx);
+                  const enabled = t.enabled !== false;
+                  return (
+                    <View
+                      key={tid}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingVertical: 8,
+                        borderBottomWidth: idx < userTasks.length - 1 ? 1 : 0,
+                        borderBottomColor: 'rgba(15,23,42,0.06)',
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#1F2937' }} numberOfLines={1}>
+                          {t.task_type === 'exam' ? '🏍️ ' : '🚙 '}
+                          {t.name || t.target_number || '監控任務'}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: '#6B7280' }} numberOfLines={1}>
+                          {t.car_type || '不限車種'} · {t.station || '全台'} · {enabled ? '運行中' : '已暫停'}
+                        </Text>
+                      </View>
+                      {onToggleTask && t.id && (
+                        <TouchableOpacity
+                          onPress={() => onToggleTask(String(t.id))}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                            borderRadius: 12,
+                            backgroundColor: enabled ? '#DCFCE7' : '#F1F5F9',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: enabled ? '#15803D' : '#64748B' }}>
+                            {enabled ? '暫停' : '啟用'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                      {onDeleteTask && t.id && (
+                        <TouchableOpacity onPress={() => onDeleteTask(String(t.id))} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                          <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            </BlurView>
+          )}
 
           {userFavorites.length > 0 && (
             <BlurView intensity={65} tint="light" style={styles.glassCard}>

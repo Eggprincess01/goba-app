@@ -29,6 +29,7 @@ export interface AppleDirectionsRoute {
 
 interface NativeAppleMapSearchModule {
   searchPlaces(query: string, lat: number, lon: number): Promise<AppleMapSearchResult[]>;
+  findNearbyPoi(lat: number, lon: number, radiusM: number): Promise<AppleMapSearchResult | null>;
   calculateDirections(
     originLat: number,
     originLon: number,
@@ -56,6 +57,19 @@ export async function searchAppleMapsNative(
     return Array.isArray(res) ? res : [];
   } catch {
     return [];
+  }
+}
+
+export async function findNearbyApplePoiNative(
+  lat: number,
+  lon: number,
+  radiusM: number = 45
+): Promise<AppleMapSearchResult | null> {
+  if (!nativeModule?.findNearbyPoi) return null;
+  try {
+    return (await nativeModule.findNearbyPoi(lat, lon, radiusM)) ?? null;
+  } catch {
+    return null;
   }
 }
 

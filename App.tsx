@@ -65,6 +65,8 @@ import {
   searchLivePlates,
   fetchExamSlots,
   fetchUserTasks,
+  toggleUserTask,
+  deleteUserTask,
   fetchUserFavorites,
   addUserFavorite,
   fetchCloudGarage,
@@ -196,6 +198,9 @@ export default function App() {
   const [plateTotal, setPlateTotal] = useState(0);
   const [plateUpdatedTime, setPlateUpdatedTime] = useState('');
   const [plateLoading, setPlateLoading] = useState(false);
+  const [plateError, setPlateError] = useState<string | null>(null);
+  const [platePage, setPlatePage] = useState(1);
+  const [plateLoadingMore, setPlateLoadingMore] = useState(false);
 
   const [examModalVisible, setExamModalVisible] = useState(false);
   const [examLicenseType, setExamLicenseType] = useState('3');
@@ -955,16 +960,97 @@ export default function App() {
     const q = queryOverride !== undefined ? queryOverride : plateQuery;
     const ct = typeOverride !== undefined ? typeOverride : selectedCarType;
     setPlateLoading(true);
+    setPlateError(null);
+    setPlatePage(1);
     try {
-      const res = await searchLivePlates(q, ct.apiValue, sessionToken);
+      const res = await searchLivePlates(q, ct.apiValue, sessionToken, 1);
       setPlateResults(res.plates);
       setPlateTotal(res.total);
       setPlateUpdatedTime(res.updated_time);
     } catch (err) {
-      Alert.alert('查詢失敗', getReadableError(err, '無法連線至車牌資料庫'));
+      setPlateError(getReadableError(err, '無法連線至車牌資料庫'));
     } finally {
       setPlateLoading(false);
     }
+  };
+
+  const handleLoadMorePlates = async () => {
+    if (plateLoadingMore || plateResults.length >= plateTotal) return;
+    const nextPage = platePage + 1;
+    setPlateLoadingMore(true);
+    try {
+      const res = await searchLivePlates(plateQuery, selectedCarType.apiValue, sessionToken, nextPage);
+      if (res.plates.length > 0) {
+        setPlateResults((prev) => [...prev, ...res.plates]);
+        setPlatePage(nextPage);
+      }
+    } catch (err) {
+      Alert.alert('載入失敗', getReadableError(err, '無法載入更多車牌'));
+    } finally {
+      setPlateLoadingMore(false);
+    }
+  };
+
+  const handleDeleteRefuelLog = (id: string) => {
+    Alert.alert('刪除加油紀錄', '確定要刪除這筆加油紀錄嗎？', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '刪除',
+        style: 'destructive',
+        onPress: async () => {
+          const next = refuelLogs.filter((r) => r.id !== id);
+          setRefuelLogs(next);
+          await saveLocalRefuels(next);
+          const ts = Date.now();
+          localUpdatedAtRef.current = ts;
+          pushGarageToCloud(sessionToken, vehicles, next, maintLogs, prefs, region, ts);
+        },
+      },
+    ]);
+  };
+
+  const handleDeleteMaintLog = (id: string) => {
+    Alert.alert('刪除保養紀錄', '確定要刪除這筆保養紀錄嗎？', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '刪除',
+        style: 'destructive',
+        onPress: async () => {
+          const next = maintLogs.filter((m) => m.id !== id);
+          setMaintLogs(next);
+          await saveLocalMaints(next);
+          const ts = Date.now();
+          localUpdatedAtRef.current = ts;
+          pushGarageToCloud(sessionToken, vehicles, refuelLogs, next, prefs, region, ts);
+        },
+      },
+    ]);
+  };
+
+  const handleToggleUserTask = async (taskId: string) => {
+    if (!sessionToken) return;
+    const ok = await toggleUserTask(sessionToken, taskId);
+    if (ok) {
+      const tasks = await fetchUserTasks(sessionToken);
+      setUserTasks(tasks);
+    }
+  };
+
+  const handleDeleteUserTask = (taskId: string) => {
+    if (!sessionToken) return;
+    Alert.alert('刪除監控任務', '確定要永久刪除此追蹤任務嗎？', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '刪除',
+        style: 'destructive',
+        onPress: async () => {
+          const ok = await deleteUserTask(sessionToken, taskId);
+          if (ok) {
+            setUserTasks((prev) => prev.filter((t) => String(t.id) !== taskId));
+          }
+        },
+      },
+    ]);
   };
 
   const openPlateSearchModal = () => {
@@ -1216,6 +1302,9 @@ export default function App() {
                 user={user}
                 displayName={displayName}
                 userTasksCount={userTasks.length}
+                userTasks={userTasks}
+                onToggleTask={handleToggleUserTask}
+                onDeleteTask={handleDeleteUserTask}
                 userFavorites={userFavorites}
                 isLoadingAuth={isLoadingAuth}
                 region={region}
@@ -1442,6 +1531,9 @@ export default function App() {
           plateTotal={plateTotal}
           plateUpdatedTime={plateUpdatedTime}
           plateLoading={plateLoading}
+          plateError={plateError}
+          plateLoadingMore={plateLoadingMore}
+          onLoadMorePlates={handleLoadMorePlates}
           plateResults={plateResults}
           onFavoritePlate={handleFavoritePlate}
           examModalVisible={examModalVisible}
@@ -1528,6 +1620,8 @@ export default function App() {
           totalFuelLiters={totalFuelLiters}
           refuelLogs={refuelLogs}
           maintLogs={maintLogs}
+          onDeleteRefuelLog={handleDeleteRefuelLog}
+          onDeleteMaintLog={handleDeleteMaintLog}
           addVehicleModalVisible={addVehicleModalVisible}
           onCloseAddVehicleModal={() => setAddVehicleModalVisible(false)}
           newVehicleCategory={newVehicleCategory}

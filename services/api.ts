@@ -577,12 +577,13 @@ export async function logoutAuth(token: string): Promise<void> {
 export async function searchLivePlates(
   plateNumber: string,
   carType: string = '普通重型機車',
-  token?: string | null
+  token?: string | null,
+  page: number = 1
 ): Promise<{ total: number; plates: PlateResult[]; updated_time: string }> {
   const qs =
     `car_type=${encodeURIComponent(carType)}` +
     `&plate_number=${encodeURIComponent(plateNumber.trim().toUpperCase())}` +
-    `&page=1`;
+    `&page=${Math.max(1, page)}`;
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetchWithTimeout(`${API_BASE}/api/plates/live-search?${qs}`, { headers }, 12000);
@@ -641,6 +642,32 @@ export async function fetchUserTasks(token: string): Promise<UserTaskItem[]> {
   if (!res.ok) return [];
   const data = await res.json();
   return Array.isArray(data.tasks) ? data.tasks : Array.isArray(data) ? data : [];
+}
+
+export async function toggleUserTask(token: string, taskId: string): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      `${API_BASE}/api/tasks/${encodeURIComponent(taskId)}/toggle`,
+      { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+      8000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteUserTask(token: string, taskId: string): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      `${API_BASE}/api/tasks/${encodeURIComponent(taskId)}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } },
+      8000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchUserFavorites(token: string): Promise<UserFavoriteItem[]> {

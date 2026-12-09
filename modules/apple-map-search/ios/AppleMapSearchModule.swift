@@ -96,6 +96,55 @@ public final class AppleMapSearchModule: Module {
       }
     }
 
+    AsyncFunction("findNearbyPoi") { (lat: Double, lon: Double, radiusM: Double, promise: Promise) in
+      let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+      guard CLLocationCoordinate2DIsValid(coord) else {
+        promise.resolve(nil)
+        return
+      }
+      DispatchQueue.main.async {
+        let req = MKLocalPointsOfInterestRequest(center: coord, radius: max(25.0, min(150.0, radiusM)))
+        let search = MKLocalSearch(request: req)
+        search.start { response, error in
+          guard error == nil, let items = response?.mapItems, !items.isEmpty else {
+            promise.resolve(nil)
+            return
+          }
+          let tapLoc = CLLocation(latitude: lat, longitude: lon)
+          let sorted = items.sorted { a, b in
+            let la = CLLocation(latitude: a.placemark.coordinate.latitude, longitude: a.placemark.coordinate.longitude)
+            let lb = CLLocation(latitude: b.placemark.coordinate.latitude, longitude: b.placemark.coordinate.longitude)
+            return la.distance(from: tapLoc) < lb.distance(from: tapLoc)
+          }
+          guard let best = sorted.first else {
+            promise.resolve(nil)
+            return
+          }
+          let p = best.placemark
+          let d = CLLocation(latitude: p.coordinate.latitude, longitude: p.coordinate.longitude).distance(from: tapLoc)
+          if d > max(35.0, radiusM) {
+            promise.resolve(nil)
+            return
+          }
+          let city = p.administrativeArea ?? p.locality ?? ""
+          let district = p.subLocality ?? p.locality ?? ""
+          let street = [p.thoroughfare, p.subThoroughfare].compactMap { $0 }.joined()
+          let fullAddr = [city, district, street].filter { !$0.isEmpty }.joined()
+          promise.resolve([
+            "id": "apple-poi-\(String(format: "%.5f", p.coordinate.latitude))-\(String(format: "%.5f", p.coordinate.longitude))",
+            "name": best.name ?? p.name ?? "地標",
+            "address": fullAddr.isEmpty ? (p.title ?? "台灣") : fullAddr,
+            "city": city,
+            "district": district,
+            "lat": p.coordinate.latitude,
+            "lon": p.coordinate.longitude,
+            "phone": best.phoneNumber ?? "",
+            "category": best.pointOfInterestCategory?.rawValue ?? "place",
+          ])
+        }
+      }
+    }
+
     AsyncFunction("calculateDirections") { (
       originLat: Double,
       originLon: Double,

@@ -31,6 +31,9 @@ interface PlateAndExamModalsProps {
   plateUpdatedTime: string;
   plateLoading: boolean;
   plateResults: PlateResult[];
+  plateError?: string | null;
+  plateLoadingMore?: boolean;
+  onLoadMorePlates?: () => void;
   onFavoritePlate: (p: PlateResult) => void;
   // 考照雷達 Modal
   examModalVisible: boolean;
@@ -56,6 +59,9 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
   plateUpdatedTime,
   plateLoading,
   plateResults,
+  plateError,
+  plateLoadingMore,
+  onLoadMorePlates,
   onFavoritePlate,
   examModalVisible,
   onCloseExamModal,
@@ -132,6 +138,16 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
 
           {plateLoading ? (
             <ActivityIndicator size="large" color="#EC4899" style={{ marginVertical: 28 }} />
+          ) : plateError ? (
+            <View style={{ alignItems: 'center', paddingVertical: 24, gap: 10 }}>
+              <Text style={[styles.emptyText, { color: '#DC2626', marginVertical: 0 }]}>{plateError}</Text>
+              <TouchableOpacity
+                style={[styles.searchGoBtn, { paddingHorizontal: 18 }]}
+                onPress={() => onRunPlateSearch()}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>重新查詢</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <ScrollView style={{ maxHeight: 330 }} keyboardShouldPersistTaps="handled">
               {plateResults.length === 0 ? (
@@ -139,32 +155,45 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
                   【{selectedCarType.shortTag}】目前無符合「{plateQuery}」的在庫號牌
                 </Text>
               ) : (
-                plateResults.map((p, idx) => (
-                  <View key={`${p.plate_number}-${idx}`} style={styles.plateResultRow}>
-                    <View style={{ flex: 1, marginRight: 10 }}>
-                      <View
-                        style={[
-                          styles.authenticPlateBadge,
-                          {
-                            backgroundColor: selectedCarType.plateBg,
-                            borderColor: selectedCarType.plateBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.authenticPlateText, { color: selectedCarType.plateText }]}
+                <>
+                  {plateResults.map((p, idx) => (
+                    <View key={`${p.plate_number}-${idx}`} style={styles.plateResultRow}>
+                      <View style={{ flex: 1, marginRight: 10 }}>
+                        <View
+                          style={[
+                            styles.authenticPlateBadge,
+                            {
+                              backgroundColor: selectedCarType.plateBg,
+                              borderColor: selectedCarType.plateBorder,
+                            },
+                          ]}
                         >
-                          {p.plate_number}
-                        </Text>
+                          <Text
+                            style={[styles.authenticPlateText, { color: selectedCarType.plateText }]}
+                          >
+                            {p.plate_number}
+                          </Text>
+                        </View>
+                        <Text style={styles.plateOfficeText}>{p.motor_vehicles_office}</Text>
                       </View>
-                      <Text style={styles.plateOfficeText}>{p.motor_vehicles_office}</Text>
+                      <TouchableOpacity style={styles.favSmallBtn} onPress={() => onFavoritePlate(p)}>
+                        <Ionicons name="heart-outline" size={16} color="#DB2777" />
+                        <Text style={styles.favSmallText}>收藏</Text>
+                      </TouchableOpacity>
                     </View>
-                    <TouchableOpacity style={styles.favSmallBtn} onPress={() => onFavoritePlate(p)}>
-                      <Ionicons name="heart-outline" size={16} color="#DB2777" />
-                      <Text style={styles.favSmallText}>收藏</Text>
+                  ))}
+                  {plateResults.length < plateTotal && onLoadMorePlates && (
+                    <TouchableOpacity
+                      style={[styles.searchGoBtn, { alignSelf: 'center', marginVertical: 12, paddingHorizontal: 20 }]}
+                      onPress={onLoadMorePlates}
+                      disabled={Boolean(plateLoadingMore)}
+                    >
+                      <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }}>
+                        {plateLoadingMore ? '載入中...' : `載入更多 (${plateResults.length}/${plateTotal})`}
+                      </Text>
                     </TouchableOpacity>
-                  </View>
-                ))
+                  )}
+                </>
               )}
             </ScrollView>
           )}

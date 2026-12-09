@@ -6,6 +6,7 @@ import {
   Appearance,
   Image,
   Keyboard,
+  KeyboardAvoidingView,
   LayoutAnimation,
   Linking,
   Modal,
@@ -44,7 +45,7 @@ import { RouteProgressBar } from '../components/navigation/RouteProgressBar';
 import { FleetModal } from '../components/navigation/FleetModal';
 import { ExtrasModal } from '../components/navigation/ExtrasModal';
 import { useFleetMode } from '../navigation/fleet';
-import { openInAppleMapsNative } from '../modules/apple-map-search';
+import { findNearbyApplePoiNative, openInAppleMapsNative } from '../modules/apple-map-search';
 import {
   appendTripRecord,
   CAMERA_ALERT_LEAD_OPTIONS,
@@ -991,9 +992,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     };
   }, [autoLoadYouBike, transitGridLat, transitGridLon]);
 
-  // Browse 模式下自動載入 GOBA 自建台灣 POI 地標（取代第三方底圖 POI，支援點擊查看詳情與導航）
-  const autoLoadViewportPois =
-    uiState === 'browse' && zoomLevel >= 13.8 && !categoryListOpen && !activePoiCat;
+  // Apple Maps iOS 已原生渲染且點擊由 findNearbyApplePoiNative 解析，停用重複的 viewportPois 背景網路抓包以節省流量
+  const autoLoadViewportPois = false;
   const poiGridStep = zoomLevel >= 16.0 ? 0.008 : zoomLevel >= 15.0 ? 0.016 : 0.03;
   const poiGridLat = Math.round(signalQueryCenter.lat / poiGridStep) * poiGridStep;
   const poiGridLon = Math.round(signalQueryCenter.lon / poiGridStep) * poiGridStep;
@@ -1448,18 +1448,35 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
       setOverlappingCandidates([]);
       const tapTs = Date.now();
-      const resolved = await reverseGeocodeLocation(lat, lon);
+      const [applePoi, resolved] = await Promise.all([
+        findNearbyApplePoiNative(lat, lon, 45),
+        reverseGeocodeLocation(lat, lon),
+      ]);
       // 反查期間若使用者點擊了 Marker，放棄此次過期反查結果
       if (lastMarkerTapTsRef.current >= tapTs) return;
-      const droppedPlace: SearchPlace = {
-        id: `pin-${lat.toFixed(5)}-${lon.toFixed(5)}`,
-        name: resolved.name,
-        address: resolved.address,
-        lat,
-        lon,
-        category: '地圖選點',
-        distanceKm: haversineKm(nav.effectiveOrigin.lat, nav.effectiveOrigin.lon, lat, lon),
-      };
+      const droppedPlace: SearchPlace = applePoi
+        ? {
+            id: applePoi.id,
+            placeId: applePoi.id,
+            name: applePoi.name,
+            address: applePoi.address || resolved.address,
+            lat: applePoi.lat,
+            lon: applePoi.lon,
+            phone: applePoi.phone || undefined,
+            category: applePoi.category || 'Apple 地圖地標',
+            source: 'apple_maps_poi',
+            verificationStatus: 'verified',
+            distanceKm: haversineKm(nav.effectiveOrigin.lat, nav.effectiveOrigin.lon, applePoi.lat, applePoi.lon),
+          }
+        : {
+            id: `pin-${lat.toFixed(5)}-${lon.toFixed(5)}`,
+            name: resolved.name,
+            address: resolved.address,
+            lat,
+            lon,
+            category: '地圖選點',
+            distanceKm: haversineKm(nav.effectiveOrigin.lat, nav.effectiveOrigin.lon, lat, lon),
+          };
       handleInspectPlaceOnMap(droppedPlace);
     },
     [
@@ -3045,6 +3062,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             borderRadius={22}
             contentStyle={{ padding: 16, gap: 10 }}
           >
+            <ScrollView style={{ maxHeight: Math.round(winHeight * 0.52) }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             <View style={styles.settingsHeader}>
               <Text
                 style={[styles.settingsTitle, isNight && { color: '#FFFFFF' }]}
@@ -3284,6 +3302,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 ))
               )}
             </ScrollView>
+          </ScrollView>
           </LiquidGlassSurface>
         </View>
       )}
@@ -3291,7 +3310,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       {/* 導航中手勢拖曳後顯示「回到車頭視角」按鈕（車速已移至左上角高德圓徽章，不重複顯示） */}
       {uiState === 'navigation' && isActiveNav && nav.followMode !== 'course' && (
         <TouchableOpacity
-          style={[styles.recenterWrap, { bottom: 108 }]}
+          style={[styles.recenterWrap, { bottom: fleetState.fleet ? 168 : 114 }]}
           onPress={handleRecenterCockpit}
           activeOpacity={0.85}
         >
@@ -5471,13 +5490,21 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         animationType="slide"
         onRequestClose={() => setFeedbackModalVisible(false)}
       >
-        <View style={styles.feedbackModalBackdrop}>
-          <LiquidGlassSurface
-            variant={isNight ? 'dark' : 'light'}
-            borderRadius={26}
-            style={{ width: '92%', maxWidth: 420 }}
-            contentStyle={{ padding: 20, gap: 12 }}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.feedbackModalBackdrop}
+        >
+          <ScrollView
+            style={{ width: '100%', maxHeight: '88%' }}
+            contentContainerStyle={{ alignItems: 'center', paddingVertical: 16 }}
+            keyboardShouldPersistTaps="handled"
           >
+            <LiquidGlassSurface
+              variant={isNight ? 'dark' : 'light'}
+              borderRadius={26}
+              style={{ width: '92%', maxWidth: 420 }}
+              contentStyle={{ padding: 20, gap: 12 }}
+            >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={[styles.settingsTitle, isNight && { color: '#FFFFFF' }]}>
                 回報地點錯誤或商家搬遷
@@ -5682,8 +5709,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 )}
               </LinearGradient>
             </TouchableOpacity>
-          </LiquidGlassSurface>
-        </View>
+            </LiquidGlassSurface>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
 
       <FleetModal
@@ -6232,7 +6260,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 70,
-    top: '28%',
+    top: '22%',
+    zIndex: 25,
   },
   settingsHeader: {
     flexDirection: 'row',
