@@ -232,5 +232,17 @@ public final class AppleMapSearchModule: Module {
         promise.resolve(ok)
       }
     }
+
+    View(NativeLiquidTabBarView.self) {
+      Events("onTabSelect")
+
+      Prop("items") { (view: NativeLiquidTabBarView, items: [[String: Any]]) in
+        view.setItems(items)
+      }
+
+      Prop("selectedIndex") { (view: NativeLiquidTabBarView, index: Int) in
+        view.setSelectedIndex(index)
+      }
+    }
   }
 }

@@ -28,6 +28,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Location from 'expo-location';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Notifications from 'expo-notifications';
+import { NativeLiquidTabBar } from './modules/apple-map-search';
 
 import { styles } from './styles/theme';
 import {
@@ -1337,44 +1338,67 @@ export default function App() {
           </ScrollView>
         )}
 
-        {/* ==================== 浮空 Apple 原生 Liquid Glass 底部導覽列 ==================== */}
-        {(activeTab !== 'map' || mapTabBarVisible) && (
-        <View style={styles.liquidTabOuter}>
-          <LiquidGlassSurface
-            variant="sakura"
-            interactive
-            borderRadius={32}
-            contentStyle={styles.liquidTabBlur}
-          >
-            {[
-              { key: 'home', label: '首頁', icon: 'home', activeIcon: 'home' },
-              { key: 'garage', label: '車庫', icon: 'car-outline', activeIcon: 'car' },
-              { key: 'map', label: '地圖', icon: 'location-outline', activeIcon: 'location' },
-              { key: 'services', label: '服務', icon: 'grid-outline', activeIcon: 'grid' },
-              { key: 'profile', label: '我的', icon: 'person-outline', activeIcon: 'person' },
-            ].map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[styles.liquidTabItem, isActive && styles.liquidTabItemActive]}
-                  activeOpacity={0.75}
-                  onPress={() => setActiveTab(tab.key as TabType)}
-                >
-                  <Ionicons
-                    name={(isActive ? tab.activeIcon : tab.icon) as any}
-                    size={21}
-                    color={isActive ? '#EC4899' : '#7C6270'}
-                  />
-                  <Text style={[styles.liquidTabLabel, isActive && styles.liquidTabLabelActive]}>
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </LiquidGlassSurface>
-        </View>
-        )}
+        {/* ==================== 浮空 Apple 原生 Liquid Glass 底部導覽列（iOS 使用原生 UIKit UITabBar 支援按壓拖動放大） ==================== */}
+        {(activeTab !== 'map' || mapTabBarVisible) &&
+          (Platform.OS === 'ios' ? (
+            <NativeLiquidTabBar
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 84,
+              }}
+              items={[
+                { key: 'home', title: '首頁', sfSymbol: 'house', selectedSfSymbol: 'house.fill' },
+                { key: 'garage', title: '車庫', sfSymbol: 'car', selectedSfSymbol: 'car.fill' },
+                { key: 'map', title: '地圖', sfSymbol: 'map', selectedSfSymbol: 'map.fill' },
+                { key: 'services', title: '服務', sfSymbol: 'square.grid.2x2', selectedSfSymbol: 'square.grid.2x2.fill' },
+                { key: 'profile', title: '我的', sfSymbol: 'person', selectedSfSymbol: 'person.fill' },
+              ]}
+              selectedIndex={['home', 'garage', 'map', 'services', 'profile'].indexOf(activeTab)}
+              onTabSelect={(e) => {
+                const nextKey = e?.nativeEvent?.key as TabType | undefined;
+                if (nextKey) setActiveTab(nextKey);
+              }}
+            />
+          ) : (
+            <View style={styles.liquidTabOuter}>
+              <LiquidGlassSurface
+                variant="sakura"
+                interactive
+                borderRadius={32}
+                contentStyle={styles.liquidTabBlur}
+              >
+                {[
+                  { key: 'home', label: '首頁', icon: 'home', activeIcon: 'home' },
+                  { key: 'garage', label: '車庫', icon: 'car-outline', activeIcon: 'car' },
+                  { key: 'map', label: '地圖', icon: 'location-outline', activeIcon: 'location' },
+                  { key: 'services', label: '服務', icon: 'grid-outline', activeIcon: 'grid' },
+                  { key: 'profile', label: '我的', icon: 'person-outline', activeIcon: 'person' },
+                ].map((tab) => {
+                  const isActive = activeTab === tab.key;
+                  return (
+                    <TouchableOpacity
+                      key={tab.key}
+                      style={[styles.liquidTabItem, isActive && styles.liquidTabItemActive]}
+                      activeOpacity={0.75}
+                      onPress={() => setActiveTab(tab.key as TabType)}
+                    >
+                      <Ionicons
+                        name={(isActive ? tab.activeIcon : tab.icon) as any}
+                        size={21}
+                        color={isActive ? '#EC4899' : '#7C6270'}
+                      />
+                      <Text style={[styles.liquidTabLabel, isActive && styles.liquidTabLabelActive]}>
+                        {tab.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </LiquidGlassSurface>
+            </View>
+          ))}
 
         {/* ==================== 地區與 GPS 定位 Modal ==================== */}
         <Modal visible={regionModalVisible} transparent animationType="slide" onRequestClose={() => setRegionModalVisible(false)}>

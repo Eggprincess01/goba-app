@@ -1,5 +1,6 @@
-import { Platform } from 'react-native';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import React from 'react';
+import { Platform, ViewProps } from 'react-native';
+import { requireNativeViewManager, requireOptionalNativeModule } from 'expo-modules-core';
 
 export interface AppleMapSearchResult {
   id: string;
@@ -108,4 +109,27 @@ export async function openInAppleMapsNative(
   } catch {
     return false;
   }
+}
+
+export interface NativeLiquidTabItem {
+  key: string;
+  title: string;
+  sfSymbol: string;
+  selectedSfSymbol?: string;
+}
+
+export interface NativeLiquidTabBarProps extends ViewProps {
+  items: NativeLiquidTabItem[];
+  selectedIndex: number;
+  onTabSelect?: (event: { nativeEvent: { index: number; key: string } }) => void;
+}
+
+const NativeLiquidTabBarInner =
+  Platform.OS === 'ios'
+    ? (requireNativeViewManager('AppleMapSearch') as React.ComponentType<NativeLiquidTabBarProps>)
+    : null;
+
+export function NativeLiquidTabBar(props: NativeLiquidTabBarProps) {
+  if (!NativeLiquidTabBarInner) return null;
+  return React.createElement(NativeLiquidTabBarInner, props);
 }
