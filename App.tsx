@@ -38,6 +38,7 @@ import {
   FuelPref,
   MaintLog,
   MaintSubItem,
+  MapCategory,
   RefuelLog,
   TabType,
   VehicleFilter,
@@ -141,7 +142,7 @@ export default function App() {
   // 內建 GOBA Maps (Apple Maps) 首次開啟後常駐保留（切分頁只隱藏不重新載入）
   const [hasOpenedMapTab, setHasOpenedMapTab] = useState(false);
   const [mapTabBarVisible, setMapTabBarVisible] = useState(true);
-  const [quickMapCategoryReq, setQuickMapCategoryReq] = useState<{ category: 'traffic' | 'parking'; nonce: number } | null>(null);
+  const [quickMapCategoryReq, setQuickMapCategoryReq] = useState<{ category: MapCategory; nonce: number } | null>(null);
   useEffect(() => {
     if (activeTab === 'map' && !hasOpenedMapTab) {
       setHasOpenedMapTab(true);
@@ -1229,10 +1230,12 @@ export default function App() {
                 onRefresh={onPullRefresh}
                 onOpenRegionModal={() => setRegionModalVisible(true)}
                 onSelectTab={setActiveTab}
+                onOpenMapSearch={() => {
+                  setQuickMapCategoryReq({ category: 'search', nonce: Date.now() });
+                  setActiveTab('map');
+                }}
                 onOpenMapWithCategory={(cat) => {
-                  if (cat === 'traffic' || cat === 'parking') {
-                    setQuickMapCategoryReq({ category: cat, nonce: Date.now() });
-                  }
+                  setQuickMapCategoryReq({ category: cat, nonce: Date.now() });
                   setActiveTab('map');
                 }}
                 onOpenExamModal={openExamRadarModal}

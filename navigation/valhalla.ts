@@ -16,6 +16,10 @@ import {
   VehicleClassId,
   YouBikeStation,
 } from './types';
+import {
+  auditRouteForMotorcycleRestrictions,
+  formatRestrictionWarning,
+} from './motorcycleRestrictions';
 
 /**
  * 解碼 Valhalla 6 位精度 Polyline，回傳 GeoJSON / MapLibre 標準 [lon, lat][]
@@ -740,12 +744,15 @@ export async function fetchValhallaRoute(params: {
 
   const waypoints = Array.isArray(params.waypoints) ? params.waypoints : [];
   const altCount = typeof params.alternates === 'number' ? params.alternates : 2;
+  // 機車避行：普通機車（白牌）禁行國道與快速公路，規劃時一律要求後端避開高速公路；
+  // 大型重機可走快速公路與國道3號甲線，不強制避開，改以規劃後禁行稽核提醒（見下方）。
+  const effectiveAvoidHighways = Boolean(params.avoidHighways) || params.vehicleType === 'scooter';
   const tReqStart = Date.now();
   const useAppleForCar = params.vehicleType === 'car' && waypoints.length === 0;
   const wpSig = waypoints.map((w) => `${w.lat.toFixed(4)},${w.lon.toFixed(4)}`).join(';');
   const routeCacheKey =
     originPayload.heading == null
-      ? `${params.origin.lat.toFixed(4)},${params.origin.lon.toFixed(4)}|${params.destination.lat.toFixed(4)},${params.destination.lon.toFixed(4)}|${wpSig}|${altCount}|${params.vehicleType}|${params.avoidTolls ? 1 : 0}|${params.avoidHighways ? 1 : 0}`
+      ? `${params.origin.lat.toFixed(4)},${params.origin.lon.toFixed(4)}|${params.destination.lat.toFixed(4)},${params.destination.lon.toFixed(4)}|${wpSig}|${altCount}|${params.vehicleType}|${params.avoidTolls ? 1 : 0}|${effectiveAvoidHighways ? 1 : 0}`
       : null;
 
   if (routeCacheKey) {
@@ -793,7 +800,7 @@ export async function fetchValhallaRoute(params: {
         destination_place_id: params.destinationPlaceId,
         vehicle_type: params.vehicleType,
         avoid_tolls: Boolean(params.avoidTolls),
-        avoid_highways: Boolean(params.avoidHighways),
+        avoid_highways: effectiveAvoidHighways,
         alternates: altCount,
       }),
     },
@@ -876,6 +883,17 @@ export async function fetchValhallaRoute(params: {
     },
     fetchedAt: Date.now(),
   };
+
+  // 機車禁行稽核：後端依 vehicle_type 規劃，前端再以台灣禁行規則（國道／快速公路編號
+  // + 著名禁行路段清單）檢查主路線路名，行經疑似禁行段時併入路線警告提醒騎士確認。
+  const restrictionWarning = formatRestrictionWarning(
+    auditRouteForMotorcycleRestrictions(params.vehicleType, builtRoute.maneuvers)
+  );
+  if (restrictionWarning) {
+    builtRoute.warning = builtRoute.warning
+      ? `${builtRoute.warning}\n${restrictionWarning}`
+      : restrictionWarning;
+  }
 
   if (routeCacheKey) {
     if (routeClientCache.size > 40) routeClientCache.clear();

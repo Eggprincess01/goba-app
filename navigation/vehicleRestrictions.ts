@@ -1,4 +1,5 @@
 import { VehicleClassId } from './types';
+import { motorcycleCoverageNote } from './motorcycleRestrictions';
 
 /**
  * 台灣六大交通運具與道路權限資料模型
@@ -16,7 +17,7 @@ export interface VehicleRestrictionProfile {
   iconName: string;
   routeColor: string;
   routeCasingColor: string;
-  /** 是否已完成台灣路網完整驗證（重機／摩托車會顯示測試中提醒） */
+  /** 是否已完成台灣路網完整驗證（未完成者出發前顯示禁行覆蓋範圍說明） */
   isProductionVerified: boolean;
   /** 對應 Valhalla 引擎 costing 名稱 */
   valhallaCosting: 'auto' | 'motorcycle' | 'motor_scooter' | 'bicycle' | 'pedestrian';
@@ -60,7 +61,7 @@ export const TAIWAN_VEHICLE_PROFILES: VehicleRestrictionProfile[] = [
     restrictedFromInnerFastLane: false,
     requireTwoStageLeftTurn: false,
     simSpeedMps: 12.5,
-    verificationNote: '重機模式（測試中）：目前不分黃紅牌，已避開國道收費路段，行駛快速道路請依現場標誌為準。',
+    verificationNote: motorcycleCoverageNote('heavy_moto') || '',
   },
   {
     id: 'heavy_moto_red',
@@ -76,7 +77,7 @@ export const TAIWAN_VEHICLE_PROFILES: VehicleRestrictionProfile[] = [
     restrictedFromInnerFastLane: false,
     requireTwoStageLeftTurn: false,
     simSpeedMps: 13.0,
-    verificationNote: '紅牌重機資料模型（測試中）：除國3甲外禁行國道，開放省道快速公路。',
+    verificationNote: '紅牌大型重機（550cc以上）：與黃牌路權相同，國道3號甲線屬快速公路範圍可走，其餘國道高速公路目前無交通部公告開放路段、禁行；省道快速公路除末端6段外開放。',
   },
   {
     id: 'heavy_moto_yellow',
@@ -92,7 +93,7 @@ export const TAIWAN_VEHICLE_PROFILES: VehicleRestrictionProfile[] = [
     restrictedFromInnerFastLane: false,
     requireTwoStageLeftTurn: false,
     simSpeedMps: 12.5,
-    verificationNote: '黃牌重機資料模型（測試中）：禁行國道，開放省道快速公路。',
+    verificationNote: '黃牌大型重機（逾250～550cc）：與紅牌路權相同，國道3號甲線屬快速公路範圍可走，其餘國道高速公路禁行；省道快速公路除末端6段外開放。',
   },
   {
     id: 'scooter',
@@ -108,7 +109,7 @@ export const TAIWAN_VEHICLE_PROFILES: VehicleRestrictionProfile[] = [
     restrictedFromInnerFastLane: true,
     requireTwoStageLeftTurn: true,
     simSpeedMps: 10.0,
-    verificationNote: '摩托車模式（測試中）：已避開國道與主要快速道路，高架橋禁行機車與待轉請依現場標誌為準。',
+    verificationNote: motorcycleCoverageNote('scooter') || '',
   },
   {
     id: 'bicycle',

@@ -198,6 +198,33 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
               <Text style={[s.speedUnitText, !isNight && { color: '#64748B' }]}>km/h</Text>
             </View>
 
+            {verifiedSpeedLimit !== null && (
+              <View
+                style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 27,
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 5,
+                  borderColor: '#DC2626',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  shadowColor: '#000',
+                  shadowOpacity: 0.28,
+                  shadowRadius: 5,
+                  elevation: 5,
+                }}
+                accessibilityLabel={`限速 ${verifiedSpeedLimit} 公里`}
+              >
+                <Text style={{ fontSize: 19, fontWeight: '900', color: '#0F172A', includeFontPadding: false, lineHeight: 21 }}>
+                  {verifiedSpeedLimit}
+                </Text>
+                <Text style={{ fontSize: 8, fontWeight: '800', color: '#DC2626', includeFontPadding: false, marginTop: -2 }}>
+                  限速
+                </Text>
+              </View>
+            )}
+
             {activeCameraAlert && (
               <View
                 style={{
@@ -229,28 +256,6 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
               </View>
             )}
           </View>
-          {verifiedSpeedLimit !== null && (
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: '#FFFFFF',
-                borderWidth: 4,
-                borderColor: '#DC2626',
-                alignItems: 'center',
-                justifyContent: 'center',
-                shadowColor: '#000',
-                shadowOpacity: 0.25,
-                shadowRadius: 4,
-                elevation: 4,
-              }}
-            >
-              <Text style={{ fontSize: 15, fontWeight: '900', color: '#0F172A', includeFontPadding: false }}>
-                {verifiedSpeedLimit}
-              </Text>
-            </View>
-          )}
 
           {showVoiceOrWarning && (
             <View style={s.hudMetaRow}>

@@ -410,9 +410,12 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
         originHeadingDeg?: number | null;
         waypointsOverride?: SearchPlace[];
         keepNavigating?: boolean;
+        /** 改目的地時一併清空既有途經點狀態，避免下次重算又帶回舊停靠點 */
+        clearWaypoints?: boolean;
       }
     ) => {
       setDestination(target);
+      if (opts?.clearWaypoints) setWaypoints([]);
       setErrorMessage(null);
       const reqVersion = routeVersionRef.current + 1;
       routeVersionRef.current = reqVersion;
@@ -524,14 +527,26 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   );
 
   const addWaypoint = useCallback(
-    async (place: SearchPlace) => {
+    async (place: SearchPlace, opts?: { keepNavigating?: boolean }) => {
       const nextWps = [...waypoints.filter((w) => w.id !== place.id), place].slice(0, 5);
       setWaypoints(nextWps);
-      if (destination && phase !== 'navigating' && phase !== 'off_route_recalculating') {
+      if (!destination) return;
+      const isNavigatingNow = phase === 'navigating' || phase === 'off_route_recalculating' || phase === 'paused';
+      if (isNavigatingNow) {
+        // 沿途搜尋在導航中加入途經點：以目前位置為起點重算並保持導航狀態，不中斷 HUD。
+        // 未要求 keepNavigating 時維持舊行為（只記錄途經點，不在行駛中擅自改路線）。
+        if (opts?.keepNavigating) {
+          await calculateRoute(destination, {
+            waypointsOverride: nextWps,
+            keepNavigating: true,
+            originOverride: effectiveOrigin,
+          });
+        }
+      } else {
         await calculateRoute(destination, { waypointsOverride: nextWps });
       }
     },
-    [waypoints, destination, phase, calculateRoute]
+    [waypoints, destination, phase, calculateRoute, effectiveOrigin]
   );
 
   const removeWaypoint = useCallback(

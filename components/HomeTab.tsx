@@ -17,6 +17,7 @@ interface HomeTabProps {
   onRefresh: () => void;
   onOpenRegionModal: () => void;
   onSelectTab: (tab: TabType) => void;
+  onOpenMapSearch: () => void;
   onOpenMapWithCategory: (cat: MapCategory) => void;
   onOpenExamModal: () => void;
   onOpenPlateModal: () => void;
@@ -33,10 +34,22 @@ export function HomeTab({
   onRefresh,
   onOpenRegionModal,
   onSelectTab,
+  onOpenMapSearch,
   onOpenMapWithCategory,
   onOpenExamModal,
   onOpenPlateModal,
 }: HomeTabProps) {
+  const homePoiCategories: { label: string; icon: string; color: string; bg: string; category: MapCategory }[] = [
+    { label: '美食', icon: 'restaurant', color: '#EA580C', bg: '#FFEDD5', category: 'restaurant' },
+    { label: '加油站', icon: 'flame', color: '#F97316', bg: '#FFEDD5', category: 'gas_station' },
+    { label: '停車場', icon: 'car', color: '#2563EB', bg: '#DBEAFE', category: 'parking' },
+    { label: '充電站', icon: 'flash', color: '#0891B2', bg: '#CFFAFE', category: 'charging_station' },
+    { label: '超商', icon: 'storefront', color: '#0F766E', bg: '#CCFBF1', category: 'convenience_store' },
+    { label: 'YouBike', icon: 'bicycle', color: '#D97706', bg: '#FEF3C7', category: 'youbike' },
+    { label: '捷運', icon: 'train', color: '#2563EB', bg: '#DBEAFE', category: 'transit_station' },
+    { label: '醫院', icon: 'medkit', color: '#DC2626', bg: '#FEE2E2', category: 'hospital' },
+  ];
+
   const homeQuickActions = [
     { label: '我的車庫', icon: 'car-sport', color: '#EC4899', bg: '#FCE7F3', onPress: () => onSelectTab('garage') },
     {
@@ -78,6 +91,69 @@ export function HomeTab({
           </TouchableOpacity>
         </View>
       ) : null}
+
+      {/* 高德式頂部搜尋列：點了進地圖搜尋專頁（可搜地點、商店、門牌） */}
+      <TouchableOpacity activeOpacity={0.88} onPress={onOpenMapSearch} accessibilityLabel="搜尋地點">
+        <BlurView
+          intensity={70}
+          tint="light"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 9,
+            borderRadius: 999,
+            paddingHorizontal: 16,
+            paddingVertical: 13,
+            borderWidth: 1.2,
+            borderColor: 'rgba(255,255,255,0.92)',
+            backgroundColor: 'rgba(255,255,255,0.72)',
+            shadowColor: '#EC4899',
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.14,
+            shadowRadius: 14,
+            elevation: 4,
+          }}
+        >
+          <Ionicons name="search" size={18} color="#DB2777" />
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: '#7C6270' }} numberOfLines={1}>
+            搜尋地點、商店或地址
+          </Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 3,
+              backgroundColor: '#EC4899',
+              borderRadius: 999,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+            }}
+          >
+            <Ionicons name="navigate" size={12} color="#FFFFFF" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>路線</Text>
+          </View>
+        </BlurView>
+      </TouchableOpacity>
+
+      {/* 分類快捷入口：8 分類完整呈現，點了進地圖分類清單 */}
+      <View style={styles.quickGrid}>
+        {homePoiCategories.map((item) => (
+          <TouchableOpacity
+            key={item.category}
+            style={styles.quickTileWrapper}
+            activeOpacity={0.78}
+            onPress={() => onOpenMapWithCategory(item.category)}
+            accessibilityLabel={`搜尋附近${item.label}`}
+          >
+            <BlurView intensity={55} tint="light" style={styles.quickTileGlass}>
+              <View style={[styles.quickIconBox, { backgroundColor: item.bg }]}>
+                <Ionicons name={item.icon as any} size={23} color={item.color} />
+              </View>
+              <Text style={styles.quickTileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.label}</Text>
+            </BlurView>
+          </TouchableOpacity>
+        ))}
+      </View>
 
       <View style={styles.heroBannerImageWrap}>
         <Image

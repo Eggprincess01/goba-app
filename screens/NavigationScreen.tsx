@@ -44,6 +44,26 @@ import {
 import { RouteProgressBar } from '../components/navigation/RouteProgressBar';
 import { FleetModal } from '../components/navigation/FleetModal';
 import { ExtrasModal } from '../components/navigation/ExtrasModal';
+import { TransitPanel } from '../components/navigation/TransitPanel';
+import {
+  DEFAULT_MAP_LAYERS,
+  MapLayerPanel,
+  MapLayerState,
+} from '../components/navigation/MapLayerPanel';
+import {
+  ALONG_ROUTE_CATEGORIES,
+  AlongRouteCategory,
+  AlongRouteSearch,
+} from '../components/navigation/AlongRouteSearch';
+import {
+  alongRouteSamplePoints,
+  AlongRoutePlace,
+  buildRouteGeometry,
+  projectOntoRoute,
+  rankAlongRoutePlaces,
+} from '../navigation/alongRoute';
+import { estimateTollFromManeuvers } from '../navigation/routeInsights';
+import { getPlaceOpenStatus } from '../navigation/placeStatus';
 import { useFleetMode } from '../navigation/fleet';
 import { findNearbyApplePoiNative, openInAppleMapsNative } from '../modules/apple-map-search';
 import {
@@ -200,7 +220,20 @@ export interface NavigationScreenProps {
   initialDestination?: SearchPlace | null;
   embeddedInTab?: boolean;
   openFleetTrigger?: number;
-  quickCategoryRequest?: { category: 'traffic' | 'parking'; nonce: number } | null;
+  quickCategoryRequest?: {
+    category:
+      | 'search'
+      | 'traffic'
+      | 'gas_station'
+      | 'parking'
+      | 'convenience_store'
+      | 'restaurant'
+      | 'charging_station'
+      | 'youbike'
+      | 'transit_station'
+      | 'hospital';
+    nonce: number;
+  } | null;
   weatherTemp?: number | null;
   onTabBarVisibilityChange?: (visible: boolean) => void;
   onClose: () => void;
@@ -374,7 +407,16 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   const [adminQueue, setAdminQueue] = useState<any[]>([]);
   const [replayResults, setReplayResults] = useState<ReplayScenarioResult[]>([]);
   const [viewportSignals, setViewportSignals] = useState<TrafficSignalNode[]>([]);
-  const [showTrafficSignals, setShowTrafficSignals] = useState(true);
+  // 高德式圖層面板狀態：底圖類型（標準/衛星/混合）＋疊加圖層開關（路況/紅綠燈/測速/站牌/YouBike/社群）
+  const [mapLayers, setMapLayers] = useState<MapLayerState>(DEFAULT_MAP_LAYERS);
+  const [layerPanelOpen, setLayerPanelOpen] = useState(false);
+  const showTrafficSignals = mapLayers.showTrafficSignals;
+  const setShowTrafficSignals = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
+    setMapLayers((prev) => ({
+      ...prev,
+      showTrafficSignals: typeof next === 'function' ? next(prev.showTrafficSignals) : next,
+    }));
+  }, []);
   const [hdRoads, setHdRoads] = useState<HdRoadsPayload | null>(null);
   // Section 5：預留未來合法即時路況圖層槽位（無合法路況來源時嚴格維持 null，絕不將道路邊界塗綠假裝順暢）
   const [liveTrafficGeoJSON] = useState<GeoJSON.FeatureCollection | null>(null);
@@ -406,6 +448,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   const [categoryFilterOpenNow, setCategoryFilterOpenNow] = useState(false);
   const [categorySortBy, setCategorySortBy] = useState<'distance' | 'relevance'>('distance');
   const [categoryBrandFilter, setCategoryBrandFilter] = useState<string>('全部');
+
+  // 沿途搜尋（導航中／路線預覽）：分類、結果與載入狀態
+  const [alongRouteOpen, setAlongRouteOpen] = useState(false);
+  const [alongRouteCategory, setAlongRouteCategory] = useState<string | null>(null);
+  const [alongRouteLoading, setAlongRouteLoading] = useState(false);
+  const [alongRouteError, setAlongRouteError] = useState<string | null>(null);
+  const [alongRouteResults, setAlongRouteResults] = useState<AlongRoutePlace[]>([]);
+  const alongRouteReqSeqRef = useRef(0);
 
   // P1 #8：自訂導航起點搜尋模式
   const [editingOriginMode, setEditingOriginMode] = useState(false);
@@ -1015,6 +1065,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   }, [autoLoadViewportPois, poiGridLat, poiGridLon, zoomLevel, uiState]);
 
   const displayedYouBikeStations = useMemo(() => {
+    if (!mapLayers.showYouBike && activePoiCat !== 'YouBike') return [];
     if (uiState !== 'browse' || youBikeStations.length === 0) return [];
     if (activePoiCat === 'YouBike') return youBikeStations.slice(0, 22);
     if (zoomLevel < 15.2) return [];
@@ -1029,9 +1080,10 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       if (!tooClose || selectedYouBike?.id === st.id) kept.push(st);
     }
     return kept;
-  }, [uiState, youBikeStations, activePoiCat, zoomLevel, selectedYouBike?.id]);
+  }, [uiState, youBikeStations, activePoiCat, zoomLevel, selectedYouBike?.id, mapLayers.showYouBike]);
 
   const displayedTransitStops = useMemo(() => {
+    if (!mapLayers.showTransitStops && !selectedTransitStop) return [];
     if (!showInteractiveTransitStops || transitStops.length === 0) return [];
     const sorted = [...transitStops].sort((a, b) => {
       if (selectedTransitStop?.id === a.id) return -1;
@@ -1069,7 +1121,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       if (!tooClose) kept.push(stop);
     }
     return kept;
-  }, [showInteractiveTransitStops, transitStops, isTransitFocus, zoomLevel, selectedTransitStop]);
+  }, [showInteractiveTransitStops, transitStops, isTransitFocus, zoomLevel, selectedTransitStop, mapLayers.showTransitStops]);
 
   // 任務三：依畫面狀態與縮放等級進行紅綠燈視覺防碰撞聚類（絕不修改 nav.route.trafficSignals 導航核心資料！）
   const displayedTrafficSignals = useMemo(() => {
@@ -1491,10 +1543,10 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
   // P0：快捷分類搜尋嚴格套用 categoryId，切換分類前立即清除舊標記與地點卡片，並以序號防護避免過期回應覆蓋！
   const handleQuickPoiCategory = useCallback(
-    async (catLabel: string, query: string, categoryId?: string, centerOverride?: Coordinate) => {
+    async (catLabel: string, query: string, categoryId?: string, centerOverride?: Coordinate, force = false) => {
       const reqSeq = ++categoryReqSeqRef.current;
 
-      if (!centerOverride && activePoiCat === catLabel) {
+      if (!centerOverride && !force && activePoiCat === catLabel) {
         setActivePoiCat(null);
         setNearbyPins([]);
         setYouBikeStations([]);
@@ -1606,15 +1658,93 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     ]
   );
 
+  // 首頁入口跳轉：搜尋專頁／即時路況圖層／POI 分類清單（8 分類皆可達）
   useEffect(() => {
     if (!quickCategoryRequest) return;
-    if (quickCategoryRequest.category === 'parking') {
-      void handleQuickPoiCategory('停車場', '停車場', 'parking');
-    } else if (quickCategoryRequest.category === 'traffic') {
-      setShowTrafficSignals(true);
+    const req = quickCategoryRequest.category;
+    if (req === 'search') {
+      handleOpenSearch();
+    } else if (req === 'traffic') {
+      // 真的開啟路況圖層（原生 showsTraffic），並切 2D 方便看染色路段
+      setMapLayers((prev) => ({ ...prev, showTraffic: true }));
       setIs3D(false);
+    } else {
+      const cat = QUICK_POI_CATEGORIES.find((c) => c.categoryId === req);
+      if (cat) {
+        // force：首頁入口是明確意圖，即使該分類已啟用也要重新搜尋而非切換關閉
+        void handleQuickPoiCategory(cat.label, cat.query, cat.categoryId, undefined, true);
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickCategoryRequest?.nonce]);
+
+  /**
+   * 沿途搜尋：沿目前路線前方取樣點呼叫既有 POI 分類搜尋，
+   * 再以路線幾何過濾出「前方且偏離不遠」的結果（見 navigation/alongRoute.ts）。
+   */
+  const handleAlongRouteSearch = useCallback(
+    async (cat: AlongRouteCategory) => {
+      const route = nav.route;
+      if (!route || route.coordinates.length < 2) {
+        setAlongRouteError('目前沒有路線，請先規劃路線再使用沿途搜尋。');
+        return;
+      }
+      const geo = buildRouteGeometry(route.coordinates);
+      if (!geo) {
+        setAlongRouteError('路線資料不足，無法沿途搜尋。');
+        return;
+      }
+      const reqSeq = ++alongRouteReqSeqRef.current;
+      setAlongRouteCategory(cat.label);
+      setAlongRouteLoading(true);
+      setAlongRouteError(null);
+      setAlongRouteResults([]);
+      try {
+        const currentAlongKm = isActiveNav
+          ? projectOntoRoute(geo, nav.effectiveOrigin).alongKm
+          : 0;
+        const samplePoints = alongRouteSamplePoints(geo, currentAlongKm);
+        if (samplePoints.length === 0) {
+          setAlongRouteError('已接近目的地，前方沒有可搜尋的路段。');
+          return;
+        }
+        const responses = await Promise.all(
+          samplePoints.map((pt) =>
+            searchUnifiedPlaces(cat.query, {
+              gpsCenter: pt,
+              mapCenter: pt,
+              category: cat.categoryId,
+              sortBy: 'distance',
+            }).catch(() => null)
+          )
+        );
+        if (reqSeq !== alongRouteReqSeqRef.current) return;
+        const allPlaces = responses.flatMap((r) =>
+          r ? r.places.filter((pl) => pl.category === cat.categoryId) : []
+        );
+        if (responses.every((r) => r === null)) {
+          setAlongRouteError('沿途搜尋失敗，請檢查網路後再試。');
+          return;
+        }
+        setAlongRouteResults(rankAlongRoutePlaces(geo, currentAlongKm, allPlaces));
+      } catch {
+        if (reqSeq === alongRouteReqSeqRef.current) {
+          setAlongRouteError('沿途搜尋失敗，請檢查網路後再試。');
+        }
+      } finally {
+        if (reqSeq === alongRouteReqSeqRef.current) setAlongRouteLoading(false);
+      }
+    },
+    [nav.route, nav.effectiveOrigin, isActiveNav]
+  );
+
+  const handleOpenAlongRoute = useCallback(() => {
+    setAlongRouteOpen(true);
+    // 首次開啟自動查加油站（長途最常用），之後保留使用者選的分類與結果
+    if (!alongRouteCategory) {
+      void handleAlongRouteSearch(ALONG_ROUTE_CATEGORIES[0]);
+    }
+  }, [alongRouteCategory, handleAlongRouteSearch]);
 
   // 地圖移動後點擊「搜尋這個區域」
   const handleSearchThisArea = useCallback(async () => {
@@ -1836,13 +1966,22 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     }
 
     if (!activeProfile.isProductionVerified) {
+      const isMotorcycleMode =
+        nav.vehicleType === 'scooter' ||
+        nav.vehicleType === 'heavy_moto' ||
+        nav.vehicleType === 'heavy_moto_red' ||
+        nav.vehicleType === 'heavy_moto_yellow';
       Alert.alert(
-        `${activeProfile.label}模式（路網驗證中）`,
-        `${activeProfile.verificationNote}\n\n本模式尚未完成全台禁行機車與快速道路匝道驗證，僅供參考測試，行駛時務必以現場交通標誌為準。`,
+        isMotorcycleMode
+          ? `${activeProfile.label}模式（禁行路段覆蓋說明）`
+          : `${activeProfile.label}模式（路網驗證中）`,
+        isMotorcycleMode
+          ? `${activeProfile.verificationNote}\n\n已納入國道／快速公路編號規則與著名禁行路段（蘇花改、南迴改、八卦山隧道、快速公路末端6段等）檢查，規劃結果若行經疑似禁行路段會在路線警告中提示；各縣市禁行機車道、待轉與臨時管制無法逐段驗證，行駛時務必以現場交通標誌為準。`
+          : `${activeProfile.verificationNote}\n\n本模式尚未完成全台路網驗證，僅供參考，行駛時務必以現場交通標誌為準。`,
         [
           { text: '改用汽車模式', onPress: () => nav.setVehicleType('car') },
           {
-            text: '僅供測試繼續',
+            text: isMotorcycleMode ? '了解，繼續導航' : '僅供測試繼續',
             style: 'destructive',
             onPress: () => {
               setSheetCollapsed(false);
@@ -1960,7 +2099,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         showsUserLocation={nav.gpsPermission === 'granted' && uiState !== 'navigation'}
         showsMyLocationButton={false}
         showsCompass
-        showsTraffic
+        mapType={mapLayers.mapType}
+        showsTraffic={mapLayers.showTraffic}
         showsBuildings
         showsPointsOfInterests
         rotateEnabled
@@ -1997,6 +2137,12 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             lat: Number(poi.coordinate.latitude),
             lon: Number(poi.coordinate.longitude),
             source: 'apple_maps_poi',
+            distanceKm: haversineKm(
+              nav.effectiveOrigin.lat,
+              nav.effectiveOrigin.lon,
+              Number(poi.coordinate.latitude),
+              Number(poi.coordinate.longitude)
+            ),
           });
           setSheetCollapsed(false);
         }}
@@ -2141,6 +2287,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
         {/* 全台警政署測速照相／區間測速／科技執法點位（精簡速限圓牌樣式） */}
         {shendunEnabled &&
+          mapLayers.showSpeedCameras &&
           zoomLevel >= 13 &&
           speedCameras.slice(0, 40).map((cam) => (
             <Marker key={cam.id} id={cam.id} lngLat={[cam.lon, cam.lat]} anchor="center">
@@ -2171,7 +2318,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           ))}
 
         {/* 社群交通回報點位（第 16 項，點擊確認存在） */}
-        {communityReports.slice(0, 30).map((rep) => (
+        {mapLayers.showCommunityReports && communityReports.slice(0, 30).map((rep) => (
           <Marker
             key={`rep-${rep.id}`}
             id={`rep-${rep.id}`}
@@ -3022,6 +3169,22 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               <View style={styles.dockDivider} />
               <TouchableOpacity
                 style={styles.dockBtn}
+                onPress={() => {
+                  setLayerPanelOpen((v) => !v);
+                  setShowSettingsPanel(false);
+                }}
+                activeOpacity={0.7}
+                accessibilityLabel="地圖圖層"
+              >
+                <Ionicons
+                  name="layers-outline"
+                  size={19}
+                  color={layerPanelOpen || mapLayers.mapType !== 'standard' ? '#EC4899' : isNight ? '#F8FAFC' : '#1F2937'}
+                />
+              </TouchableOpacity>
+              <View style={styles.dockDivider} />
+              <TouchableOpacity
+                style={styles.dockBtn}
                 onPress={() => setExtrasModalOpen(true)}
                 activeOpacity={0.7}
               >
@@ -3051,6 +3214,23 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               </TouchableOpacity>
             </LiquidGlassSurface>
           )}
+        </View>
+      )}
+
+      {/* 高德式圖層面板：底圖類型（標準/衛星/混合）＋疊加圖層開關 */}
+      {layerPanelOpen && uiState !== 'search' && uiState !== 'navigation' && (
+        <View style={[styles.settingsOverlay, { top: '16%' }]}>
+          <ScrollView
+            style={{ maxHeight: Math.round(winHeight * 0.68) }}
+            showsVerticalScrollIndicator={false}
+          >
+            <MapLayerPanel
+              layers={mapLayers}
+              isNight={isNight}
+              onChange={setMapLayers}
+              onClose={() => setLayerPanelOpen(false)}
+            />
+          </ScrollView>
         </View>
       )}
 
@@ -4098,19 +4278,58 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                               <Text style={styles.verifiedMicroText}>已核實地點</Text>
                             </View>
                           )}
-                          {nav.inspectedPlace.businessStatus === 'closed_permanently' && (
-                            <View style={styles.closedMicroBadge}>
-                              <Text style={styles.closedMicroText}>已結束營業</Text>
-                            </View>
-                          )}
-                          {typeof nav.inspectedPlace.distanceKm === 'number' && (
-                            <Text style={styles.placeDistLabel}>
-                              直線 {nav.inspectedPlace.distanceKm.toFixed(1)} km
-                              {typeof nav.inspectedPlace.estimatedDriveDistanceKm === 'number'
-                                ? ` • 行車約 ${nav.inspectedPlace.estimatedDriveDistanceKm.toFixed(1)} km`
-                                : ''}
-                            </Text>
-                          )}
+                          {(() => {
+                            const openStatus = getPlaceOpenStatus(nav.inspectedPlace);
+                            if (!openStatus.label) return null;
+                            const isOpen = openStatus.state === 'open';
+                            return (
+                              <View
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  backgroundColor: isOpen ? 'rgba(16,185,129,0.14)' : 'rgba(220,38,38,0.10)',
+                                  paddingHorizontal: 7,
+                                  paddingVertical: 2,
+                                  borderRadius: 999,
+                                }}
+                              >
+                                <View
+                                  style={{
+                                    width: 6,
+                                    height: 6,
+                                    borderRadius: 3,
+                                    backgroundColor: isOpen ? '#10B981' : '#DC2626',
+                                  }}
+                                />
+                                <Text
+                                  style={{
+                                    fontSize: 11,
+                                    fontWeight: '800',
+                                    color: isOpen ? '#059669' : '#DC2626',
+                                  }}
+                                >
+                                  {openStatus.label}
+                                </Text>
+                              </View>
+                            );
+                          })()}
+                          <Text style={styles.placeDistLabel}>
+                            直線{' '}
+                            {(typeof nav.inspectedPlace.distanceKm === 'number'
+                              ? nav.inspectedPlace.distanceKm
+                              : haversineKm(
+                                  nav.effectiveOrigin.lat,
+                                  nav.effectiveOrigin.lon,
+                                  nav.inspectedPlace.lat,
+                                  nav.inspectedPlace.lon
+                                )
+                            ).toFixed(1)}{' '}
+                            km
+                            {typeof nav.inspectedPlace.estimatedDriveDistanceKm === 'number'
+                              ? ` • 行車約 ${nav.inspectedPlace.estimatedDriveDistanceKm.toFixed(1)} km`
+                              : ''}
+                          </Text>
                         </View>
                         <Text
                           style={[styles.placeDetailTitle, isNight && { color: '#FFFFFF' }]}
@@ -4134,12 +4353,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         <TouchableOpacity
                           style={styles.closeSheetBtn}
                           onPress={() => handleSharePlace(nav.inspectedPlace!)}
+                          accessibilityLabel="分享地點"
                         >
                           <Ionicons name="share-outline" size={17} color="#6B7280" />
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={styles.closeSheetBtn}
                           onPress={() => nav.handleToggleFavorite(nav.inspectedPlace!)}
+                          accessibilityLabel={isPlaceFavorite(nav.inspectedPlace) ? '取消收藏' : '收藏地點'}
                         >
                           <Ionicons
                             name={isPlaceFavorite(nav.inspectedPlace) ? 'star' : 'star-outline'}
@@ -4606,7 +4827,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           <Text style={{ fontSize: 13, fontWeight: '800', color: isNight ? '#F8FAFC' : '#0F172A' }}>
                             GOBA 建議
                           </Text>
-                          {savedParking ? (
+                          {savedParking && (
                             <TouchableOpacity
                               activeOpacity={0.8}
                               onPress={() => {
@@ -4645,9 +4866,12 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                               </View>
                               <Ionicons name="ellipsis-horizontal" size={16} color="#94A3B8" />
                             </TouchableOpacity>
-                          ) : (
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                              {QUICK_POI_CATEGORIES.slice(0, 4).map((cat) => (
+                          )}
+                          {/* 分類快捷入口：8 分類完整呈現（可橫滑），點了進分類清單；再點一次取消 */}
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                            {QUICK_POI_CATEGORIES.map((cat) => {
+                              const catActive = activePoiCat === cat.label;
+                              return (
                                 <TouchableOpacity
                                   key={cat.label}
                                   activeOpacity={0.8}
@@ -4656,20 +4880,24 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                     flexDirection: 'row',
                                     alignItems: 'center',
                                     gap: 5,
-                                    backgroundColor: isNight ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.05)',
+                                    backgroundColor: catActive
+                                      ? '#EC4899'
+                                      : isNight
+                                      ? 'rgba(255,255,255,0.08)'
+                                      : 'rgba(15,23,42,0.05)',
                                     paddingHorizontal: 12,
                                     paddingVertical: 7,
                                     borderRadius: 14,
                                   }}
                                 >
-                                  <Ionicons name={cat.icon as any} size={13} color="#EC4899" />
-                                  <Text style={{ fontSize: 12, fontWeight: '700', color: isNight ? '#E2E8F0' : '#334155' }}>
+                                  <Ionicons name={cat.icon as any} size={13} color={catActive ? '#FFFFFF' : '#EC4899'} />
+                                  <Text style={{ fontSize: 12, fontWeight: '700', color: catActive ? '#FFFFFF' : isNight ? '#E2E8F0' : '#334155' }}>
                                     {cat.label}
                                   </Text>
                                 </TouchableOpacity>
-                              ))}
-                            </ScrollView>
-                          )}
+                              );
+                            })}
+                          </ScrollView>
                         </View>
 
                         {/* 地點（圓形大圖示：住家、公司、加入） */}
@@ -4853,16 +5081,25 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                               label: '推薦路線',
                               durationSec: nav.primaryRoute.durationSec,
                               distanceKm: nav.primaryRoute.distanceKm,
+                              trafficSignalCount: nav.primaryRoute.trafficSignalCount,
+                              maneuvers: nav.primaryRoute.maneuvers,
                             },
                             ...nav.primaryRoute.alternatives.map((alt, aIdx) => ({
                               idx: aIdx + 1,
                               label: alt.label || `備選 ${aIdx + 1}`,
                               durationSec: alt.durationSec,
                               distanceKm: alt.distanceKm,
+                              trafficSignalCount: alt.trafficSignalCount,
+                              maneuvers: alt.maneuvers,
                             })),
                           ].map((opt) => {
                             const selected = nav.selectedAltIndex === opt.idx;
                             const accentColor = isPinkTheme ? '#EC4899' : '#16A34A';
+                            // 過路費估計（僅汽車小型車費率；辨識不到收費國道段就不顯示，不編造）
+                            const tollEstimate =
+                              nav.vehicleType === 'car'
+                                ? estimateTollFromManeuvers(opt.maneuvers)
+                                : null;
                             return (
                               <TouchableOpacity
                                 key={`route-opt-${opt.idx}`}
@@ -4908,7 +5145,22 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                   }}
                                 >
                                   {opt.distanceKm.toFixed(1)} 公里
+                                  {typeof opt.trafficSignalCount === 'number'
+                                    ? ` · ${opt.trafficSignalCount} 個紅綠燈`
+                                    : ''}
                                 </Text>
+                                {tollEstimate && (
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: '700',
+                                      color: isNight ? '#F9A8D4' : '#9D174D',
+                                      marginTop: 1,
+                                    }}
+                                  >
+                                    過路費約 NT${tollEstimate.estimatedTwd}（估計）
+                                  </Text>
+                                )}
                               </TouchableOpacity>
                             );
                           })}
@@ -4943,6 +5195,15 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             : ''}
                           {nav.destination?.name || '目的地'}
                         </Text>
+                        {nav.vehicleType === 'car' &&
+                          (() => {
+                            const toll = estimateTollFromManeuvers(nav.route?.maneuvers);
+                            return toll ? (
+                              <Text style={[styles.etaSub, { color: isNight ? '#F9A8D4' : '#9D174D', fontWeight: '700' }]} numberOfLines={1}>
+                                過路費約 NT${toll.estimatedTwd}（估計，{toll.freewayLabels.join('、')}約 {toll.tolledFreewayKm} 公里，已扣每日 20 公里優惠）
+                              </Text>
+                            ) : null;
+                          })()}
                       </View>
 
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -5009,35 +5270,49 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           </View>
                         )}
 
-                        {nav.route.transitPending ? (
-                          <View style={styles.actionRow}>
-                            <TouchableOpacity
-                              style={styles.secondaryBtn}
-                              onPress={() => setShowManeuvers((v) => !v)}
-                            >
-                              <Ionicons name="walk" size={16} color="#1F2937" />
-                              <Text style={styles.secondaryBtnText}>步行參考</Text>
-                            </TouchableOpacity>
+                        {!nav.route.transitPending && (
+                          <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={handleOpenAlongRoute}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              alignSelf: 'flex-start',
+                              backgroundColor: isNight ? 'rgba(236,72,153,0.18)' : 'rgba(236,72,153,0.10)',
+                              paddingHorizontal: 12,
+                              paddingVertical: 7,
+                              borderRadius: 999,
+                            }}
+                          >
+                            <Ionicons name="git-branch-outline" size={14} color="#DB2777" />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#F9A8D4' : '#9D174D' }}>
+                              沿途搜尋（加油／停車／超商／充電）
+                            </Text>
+                          </TouchableOpacity>
+                        )}
 
-                            <TouchableOpacity
-                              style={{ flex: 1.4 }}
-                              activeOpacity={0.9}
-                              onPress={() => {
-                                if (nav.destination) {
-                                  const url = `maps://?daddr=${nav.destination.lat},${nav.destination.lon}&dirflg=r`;
-                                  Linking.openURL(url).catch(() => {});
-                                }
-                              }}
-                            >
-                              <LinearGradient
-                                colors={['#8B5CF6', '#6D28D9']}
-                                style={styles.primaryGradBtn}
-                              >
-                                <Ionicons name="train" size={16} color="#FFFFFF" />
-                                <Text style={styles.primaryBtnText}>查捷運／公車班次</Text>
-                              </LinearGradient>
-                            </TouchableOpacity>
-                          </View>
+                        {nav.route.transitPending ? (
+                          <TransitPanel
+                            origin={nav.routeOrigin}
+                            originName={nav.customOrigin?.name ?? '目前位置'}
+                            destination={
+                              nav.destination
+                                ? { lat: nav.destination.lat, lon: nav.destination.lon }
+                                : null
+                            }
+                            destinationName={nav.destination?.name}
+                            walkingDistanceKm={nav.route.distanceKm}
+                            walkingDurationSec={nav.route.durationSec}
+                            onToggleWalkingRoute={() => setShowManeuvers((v) => !v)}
+                            onOpenExternalTransit={() => {
+                              if (nav.destination) {
+                                const url = `maps://?daddr=${nav.destination.lat},${nav.destination.lon}&dirflg=r`;
+                                Linking.openURL(url).catch(() => {});
+                              }
+                            }}
+                            isNight={isNight}
+                          />
                         ) : (
                           <View style={styles.actionRow}>
                             <TouchableOpacity
@@ -5325,8 +5600,28 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       </View>
                     )}
 
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={handleOpenAlongRoute}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: isNight ? 'rgba(236,72,153,0.20)' : 'rgba(236,72,153,0.10)',
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Ionicons name="git-branch-outline" size={14} color="#DB2777" />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#F9A8D4' : '#9D174D' }}>
+                        沿途搜尋（加油／停車／超商／充電）
+                      </Text>
+                    </TouchableOpacity>
+
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      {/* 左側：高德風格 × 結束導航按鈕 */}
+                      {/* 左側：結束導航按鈕 */}
                       <TouchableOpacity
                         onPress={nav.stopNavigation}
                         activeOpacity={0.8}
@@ -5356,11 +5651,11 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         onPress={() => setShowManeuvers((v) => !v)}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={{ fontSize: 17, fontWeight: '900', color: isNight ? '#FFFFFF' : '#0F172A' }}>
+                          <Text style={{ fontSize: 23, fontWeight: '900', color: isNight ? '#FFFFFF' : '#5B2333', letterSpacing: -0.4 }} maxFontSizeMultiplier={1.15}>
                             {formatDurationZh(remainingSec)}
                           </Text>
                           <Text style={{ fontSize: 13, color: isNight ? '#64748B' : '#94A3B8' }}>•</Text>
-                          <Text style={{ fontSize: 16, fontWeight: '800', color: isNight ? '#E2E8F0' : '#1E293B' }}>
+                          <Text style={{ fontSize: 19, fontWeight: '800', color: isNight ? '#E2E8F0' : '#1E293B' }} maxFontSizeMultiplier={1.15}>
                             {remainingDistKm.toFixed(1)} 公里
                           </Text>
                           {(nav.progress?.remainingTrafficSignalCount ??
@@ -5394,8 +5689,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             </View>
                           )}
                         </View>
-                        <Text style={{ fontSize: 12, color: isNight ? '#94A3B8' : '#64748B', marginTop: 2 }}>
-                          {formatEtaTime(remainingSec)} 到達 • {nav.destination?.name || '目的地'}
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: isNight ? '#CBD5E1' : '#7C6270', marginTop: 2 }} numberOfLines={1}>
+                          預計 {formatEtaTime(remainingSec)} 到達 • {nav.destination?.name || '目的地'}
                         </Text>
                       </TouchableOpacity>
 
@@ -5713,6 +6008,32 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+
+      <AlongRouteSearch
+        visible={alongRouteOpen}
+        isNight={isNight}
+        activeCategoryLabel={alongRouteCategory}
+        loading={alongRouteLoading}
+        errorMessage={alongRouteError}
+        results={alongRouteResults}
+        waypointLimitReached={nav.waypoints.length >= 5}
+        onSelectCategory={(cat) => void handleAlongRouteSearch(cat)}
+        onAddWaypoint={(place) => {
+          setAlongRouteOpen(false);
+          void nav.addWaypoint(place, { keepNavigating: isActiveNav });
+        }}
+        onSetDestination={(place) => {
+          setAlongRouteOpen(false);
+          nav.setInspectedPlace(place);
+          void nav.calculateRoute(place, {
+            keepNavigating: isActiveNav,
+            originOverride: isActiveNav ? nav.effectiveOrigin : undefined,
+            waypointsOverride: [],
+            clearWaypoints: true,
+          });
+        }}
+        onClose={() => setAlongRouteOpen(false)}
+      />
 
       <FleetModal
         visible={fleetModalOpen}

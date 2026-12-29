@@ -1,6 +1,22 @@
 export type TabType = 'home' | 'garage' | 'map' | 'services' | 'profile';
 export type VehicleFilter = 'all' | 'scooter' | 'car';
-export type MapCategory = 'gas' | 'parking' | 'traffic' | 'dmv';
+/**
+ * 首頁／外部入口跳轉地圖分頁的請求類型：
+ * - 'search'：開啟地圖搜尋專頁
+ * - 'traffic'：開啟即時路況圖層
+ * - 其餘為 POI 分類 id，與 NavigationScreen 的 QUICK_POI_CATEGORIES categoryId 對齊
+ */
+export type MapCategory =
+  | 'search'
+  | 'traffic'
+  | 'gas_station'
+  | 'parking'
+  | 'convenience_store'
+  | 'restaurant'
+  | 'charging_station'
+  | 'youbike'
+  | 'transit_station'
+  | 'hospital';
 export type FuelPref = '92' | '95' | '98' | 'diesel';
 
 export interface VehicleItem {
