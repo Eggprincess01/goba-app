@@ -6,7 +6,11 @@ import {
   isComplexJunctionManeuver,
   ManeuverArrowIcon,
 } from '../ManeuverArrowIcon';
-import { formatDistanceMetersZh, getHighwayCruisePrompt } from '../../navigation/navEngine';
+import {
+  formatDistanceMetersZh,
+  getHighwayCruisePrompt,
+  getShortManeuverActionZh,
+} from '../../navigation/navEngine';
 import {
   NavCommandState,
   NavigationPhase,
@@ -63,7 +67,6 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
     gpsAccuracyMeters,
     rerouteOfflinePending,
     isSimulating,
-    bgLocationActive,
     voiceEnabled,
     voiceMode,
     isNight = false,
@@ -82,7 +85,28 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
         : null;
     const isOverspeed = verifiedSpeedLimit !== null && speedKmh > verifiedSpeedLimit + 8;
     const showVoiceOrWarning =
-      headingUnverified || gpsSignalLost || gpsWeakSignal || rerouteOfflinePending || isSimulating || bgLocationActive || phase === 'paused';
+      headingUnverified || gpsSignalLost || gpsWeakSignal || rerouteOfflinePending || isSimulating || phase === 'paused';
+
+    // 高德式一行指示：大箭頭 + 距離數字 + 單位 + 路名。
+    // 路名優先取 streetNames/signToward；缺失時從指令句剝掉動作詞，避免整句塞進路名欄又重複一行。
+    const stripActionPrefix = (text: string) =>
+      text
+        .replace(
+          /^(向右急轉|向左急轉|向右微轉|向左微轉|右轉|左轉|直行|靠右行駛|靠左行駛|靠右|靠左|迴轉|匯入主線|上匝道|下交流道|進入|駛入|駛向|前往)+\s*/,
+          ''
+        )
+        .replace(/[。．.]$/, '')
+        .trim();
+    const displayRoadName = cruiseState.isCruise
+      ? cruiseState.targetRoadName
+      : activeManeuver?.streetNames?.[0] ||
+        activeManeuver?.signToward ||
+        stripActionPrefix(cruiseState.headline) ||
+        '前方路口';
+    const distanceLabel = formatDistanceMetersZh(distanceToNextTurnMeters);
+    const distanceMatch = distanceLabel.match(/^([\d.]+)\s*(公里|公尺)$/);
+    const distanceValue = distanceMatch ? distanceMatch[1] : distanceLabel;
+    const distanceUnit = distanceMatch ? (distanceMatch[2] === '公里' ? 'km' : 'm') : '';
 
     const pillStyle = [s.hudPill, !isNight && s.hudPillLight];
     const tagTextStyle = [s.hudTagText, !isNight && s.hudTagTextLight];
@@ -92,20 +116,28 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
         {/* 頂部大型轉向提示卡片（對齊高德導航結構，支援日間白/夜間黑雙色） */}
         <View style={[s.amapTopCard, !isNight && s.amapTopCardLight]}>
           <View style={s.navHudMain}>
-            <View style={s.arrowContainer}>
-              <ManeuverArrowIcon type={cruiseState.arrowType} size={40} color="#FFFFFF" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                <Text style={[s.navHudDistance, !isNight && { color: '#0F172A' }]} maxFontSizeMultiplier={1.15}>
-                  {formatDistanceMetersZh(distanceToNextTurnMeters)}
-                </Text>
-                <Text style={[s.navHudRoadName, !isNight && { color: '#1E293B' }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                  {cruiseState.targetRoadName}
-                </Text>
-              </View>
-              <Text style={[s.navHudInstruction, !isNight && { color: '#475569' }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {cruiseState.headline}
+            <ManeuverArrowIcon
+              type={cruiseState.arrowType}
+              size={46}
+              color={isNight ? '#FFFFFF' : '#0F172A'}
+            />
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={[s.navHudDistance, !isNight && { color: '#0F172A' }]} maxFontSizeMultiplier={1.1}>
+                {distanceValue}
+                {distanceUnit ? (
+                  <Text style={[s.navHudDistanceUnit, !isNight && { color: '#94A3B8' }]}>
+                    {distanceUnit}
+                  </Text>
+                ) : null}
+              </Text>
+              <Text
+                style={[s.navHudRoadName, !isNight && { color: '#1E293B' }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.65}
+                maxFontSizeMultiplier={1.1}
+              >
+                {displayRoadName}
               </Text>
             </View>
 
@@ -139,6 +171,13 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
             </TouchableOpacity>
           </View>
 
+          {cruiseState.isCruise && phase !== 'off_route_recalculating' && (
+            <View style={[s.thenStrip, !isNight && { backgroundColor: 'rgba(241, 245, 249, 0.92)' }]}>
+              <Text style={[s.thenText, !isNight && { color: '#334155' }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                {cruiseState.headline}
+              </Text>
+            </View>
+          )}
           {phase === 'off_route_recalculating' ? (
             <View style={s.rerouteStrip}>
               <ActivityIndicator size="small" color="#FEF3C7" />
@@ -152,8 +191,9 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
                 接著
               </Text>
               <ManeuverArrowIcon type={thenManeuver.type} size={15} color={isNight ? '#F472B6' : '#DB2777'} />
-              <Text style={[s.thenText, !isNight && { color: '#334155' }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {thenManeuver.instruction}
+              <Text style={[s.thenText, !isNight && { color: '#334155' }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                {getShortManeuverActionZh(thenManeuver)}
+                {thenManeuver.streetNames?.[0] ? ` ${thenManeuver.streetNames[0]}` : ''}
               </Text>
             </View>
           ) : null}
@@ -297,12 +337,6 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
                   <Text style={tagTextStyle}>模擬導航 ({commandState})</Text>
                 </View>
               )}
-              {!isSimulating && bgLocationActive && (
-                <View style={pillStyle}>
-                  <View style={[s.statusDot, { backgroundColor: '#10B981' }]} />
-                  <Text style={tagTextStyle}>背景導航運作中</Text>
-                </View>
-              )}
             </View>
           )}
         </View>
@@ -314,7 +348,7 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
 const s = StyleSheet.create({
   amapTopCard: {
     backgroundColor: 'rgba(15, 23, 42, 0.94)',
-    borderRadius: 22,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
     shadowColor: '#000',
@@ -331,35 +365,27 @@ const s = StyleSheet.create({
   navHudMain: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  arrowContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#DB2777',
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    gap: 14,
   },
   navHudDistance: {
-    fontSize: 30,
+    fontSize: 42,
     fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.6,
+    letterSpacing: -1,
+    lineHeight: 46,
+  },
+  navHudDistanceUnit: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: '#94A3B8',
   },
   navHudRoadName: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 21,
     fontWeight: '800',
     color: '#F8FAFC',
-  },
-  navHudInstruction: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#CBD5E1',
-    marginTop: 2,
   },
   voiceQuickBtn: {
     width: 34,
@@ -374,8 +400,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: 'rgba(255,255,255,0.07)',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 6,
   },
   thenLabel: {
     fontSize: 11,

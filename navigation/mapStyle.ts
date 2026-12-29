@@ -97,3 +97,36 @@ export function getEffectiveMapStyleUrl(
       : (MAP_STYLE_OPTIONS.find((item) => item.id === themeOrIdx) || MAP_STYLE_OPTIONS[0]);
   return isNavigating ? opt.navUrl : opt.url;
 }
+
+/**
+ * Android Google Maps 導航中簡化樣式（customMapStyle，僅 Android 生效）。
+ * 目標接近高德導航畫面：深色底、道路為主、幾乎無店家/站牌標籤。
+ * iOS Apple Maps 無 customMapStyle，改用 showsPointsOfInterests/showsBuildings 開關。
+ */
+export const GOOGLE_NAV_DARK_STYLE = [
+  { elementType: 'geometry', stylers: [{ color: '#101820' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#8A97A5' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#101820' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#141E28' }] },
+  { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#0E1A16' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0B2436' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2B3A47' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#1A242E' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3D5266' }] },
+  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#C7D3DE' }] },
+  { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+];
+
+export const GOOGLE_NAV_LIGHT_STYLE = [
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+];

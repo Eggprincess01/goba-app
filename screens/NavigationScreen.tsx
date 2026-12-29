@@ -99,6 +99,8 @@ import { recordNavDiagnostic } from '../navigation/diagnostics';
 import type { ReplayScenarioResult } from '../navigation/gpsReplayTester';
 import {
   getEffectiveMapStyleUrl,
+  GOOGLE_NAV_DARK_STYLE,
+  GOOGLE_NAV_LIGHT_STYLE,
   MAP_STYLE_OPTIONS,
   MapThemePreference,
   resolveAutoMapTheme,
@@ -205,6 +207,18 @@ const QUICK_POI_CATEGORIES = [
 ];
 
 const COCKPIT_CAMERA_PADDING = { top: 265, right: 0, bottom: 30, left: 0 };
+
+/**
+ * 高德式駕駛視角：依車速與距下一個轉彎距離動態調整 zoom/pitch。
+ * 接近路口微放大看清轉彎，高速巡航拉遠看更多前方道路。
+ */
+function navCameraView(distanceToTurnM: number, speedKmh: number): { zoom: number; pitch: number } {
+  if (distanceToTurnM > 0 && distanceToTurnM < 130) return { zoom: 17.9, pitch: 66 };
+  if (distanceToTurnM > 0 && distanceToTurnM < 320) return { zoom: 17.5, pitch: 64 };
+  if (speedKmh >= 70) return { zoom: 16.7, pitch: 58 };
+  if (speedKmh >= 40) return { zoom: 17.0, pitch: 60 };
+  return { zoom: 17.3, pitch: 62 };
+}
 
 /**
  * 四大明確操作狀態：
@@ -1223,10 +1237,11 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       wasActiveNavRef.current = true;
       setIs3D(true);
       lastCameraPushRef.current = Date.now() + 380;
+      const entryView = navCameraView(nav.progress?.distanceToNextTurnMeters ?? 0, nav.speedKmh);
       cameraRef.current?.easeTo({
         center: vehicleDisplayCoord,
-        zoom: 17.8,
-        pitch: 62,
+        zoom: entryView.zoom,
+        pitch: entryView.pitch,
         bearing: nav.gps?.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
         duration: 320,
       });
@@ -1242,10 +1257,11 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     if (now < lastCameraPushRef.current || now - lastCameraPushRef.current < 260) return;
     lastCameraPushRef.current = now;
     setIs3D(true);
+    const view = navCameraView(nav.progress?.distanceToNextTurnMeters ?? 0, nav.speedKmh);
     cameraRef.current?.easeTo({
       center: vehicleDisplayCoord,
-      zoom: 17.8,
-      pitch: 62,
+      zoom: view.zoom,
+      pitch: view.pitch,
       bearing: nav.gps.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
       padding: COCKPIT_CAMERA_PADDING,
       duration: 240,
@@ -1257,6 +1273,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     vehicleDisplayCoord?.[0],
     vehicleDisplayCoord?.[1],
     nav.gps?.headingDeg,
+    nav.progress?.distanceToNextTurnMeters,
+    nav.speedKmh,
   ]);
 
   const handleOpenSearch = useCallback((slotToBind?: 'home' | 'work') => {
@@ -2022,16 +2040,17 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     nav.setFollowMode('course');
     setIs3D(true);
     if (vehicleDisplayCoord && nav.gps) {
+      const recenterView = navCameraView(nav.progress?.distanceToNextTurnMeters ?? 0, nav.speedKmh);
       cameraRef.current?.easeTo({
         center: vehicleDisplayCoord,
-        zoom: 17.8,
-        pitch: 64,
+        zoom: recenterView.zoom,
+        pitch: recenterView.pitch,
         bearing: nav.gps.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
         padding: COCKPIT_CAMERA_PADDING,
         duration: 400,
       });
     }
-  }, [nav.setFollowMode, nav.gps, vehicleDisplayCoord]);
+  }, [nav.setFollowMode, nav.gps, vehicleDisplayCoord, nav.progress?.distanceToNextTurnMeters, nav.speedKmh]);
 
   const handleCycleFollowMode = useCallback(() => {
     const order: Array<'follow' | 'heading' | 'course'> = ['follow', 'heading', 'course'];
@@ -2095,14 +2114,26 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         style={styles.map}
         provider={Platform.OS === 'ios' ? PROVIDER_DEFAULT : PROVIDER_GOOGLE}
         userInterfaceStyle={isNight ? 'dark' : 'light'}
-        mapPadding={isActiveNav ? { top: 155, right: 20, bottom: 135, left: 20 } : undefined}
+        mapPadding={
+          isActiveNav
+            ? { top: Math.round(winHeight * 0.4), right: 20, bottom: 120, left: 20 }
+            : undefined
+        }
         showsUserLocation={nav.gpsPermission === 'granted' && uiState !== 'navigation'}
         showsMyLocationButton={false}
-        showsCompass
+        showsCompass={uiState !== 'navigation'}
         mapType={mapLayers.mapType}
         showsTraffic={mapLayers.showTraffic}
-        showsBuildings
-        showsPointsOfInterests
+        showsBuildings={!isActiveNav}
+        showsPointsOfInterests={!isActiveNav}
+        showsIndoors={false}
+        customMapStyle={
+          Platform.OS === 'android' && isActiveNav
+            ? isNight
+              ? GOOGLE_NAV_DARK_STYLE
+              : GOOGLE_NAV_LIGHT_STYLE
+            : undefined
+        }
         rotateEnabled
         pitchEnabled
         scrollEnabled
@@ -2194,8 +2225,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         {passedCoords && (
           <Polyline
             coordinates={passedCoords}
-            strokeColor="#94A3B8"
-            strokeWidth={7}
+            strokeColor="rgba(148,163,184,0.75)"
+            strokeWidth={9}
             lineCap="round"
             lineJoin="round"
           />
@@ -2221,17 +2252,27 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         {/* 前方剩餘路線（一般/夜間地圖使用高對比綠色，GOBA 粉主題使用品牌粉紅色） */}
         {remainingCoords && (
           <>
+            {/* 高德式引導帶：外發光 + 深色 casing 外框 + 主色內線 */}
+            {uiState === 'navigation' && (
+              <Polyline
+                coordinates={remainingCoords}
+                strokeColor={isPinkTheme ? 'rgba(236,72,153,0.28)' : 'rgba(34,197,94,0.30)'}
+                strokeWidth={24}
+                lineCap="round"
+                lineJoin="round"
+              />
+            )}
             <Polyline
               coordinates={remainingCoords}
-              strokeColor={isPinkTheme ? '#9D174D' : '#14532D'}
-              strokeWidth={uiState === 'navigation' ? 13 : 10}
+              strokeColor={isPinkTheme ? '#9D174D' : '#065F46'}
+              strokeWidth={uiState === 'navigation' ? 16 : 10}
               lineCap="round"
               lineJoin="round"
             />
             <Polyline
               coordinates={remainingCoords}
-              strokeColor={isPinkTheme ? '#EC4899' : '#16A34A'}
-              strokeWidth={uiState === 'navigation' ? 8.5 : 6}
+              strokeColor={isPinkTheme ? '#EC4899' : '#22C55E'}
+              strokeWidth={uiState === 'navigation' ? 11 : 6}
               lineCap="round"
               lineJoin="round"
             />
@@ -2289,7 +2330,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         {shendunEnabled &&
           mapLayers.showSpeedCameras &&
           zoomLevel >= 13 &&
-          speedCameras.slice(0, 40).map((cam) => (
+          speedCameras.slice(0, isActiveNav ? 8 : 40).map((cam) => (
             <Marker key={cam.id} id={cam.id} lngLat={[cam.lon, cam.lat]} anchor="center">
               <View
                 style={{
@@ -2318,7 +2359,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           ))}
 
         {/* 社群交通回報點位（第 16 項，點擊確認存在） */}
-        {mapLayers.showCommunityReports && communityReports.slice(0, 30).map((rep) => (
+        {!isActiveNav && mapLayers.showCommunityReports && communityReports.slice(0, 30).map((rep) => (
           <Marker
             key={`rep-${rep.id}`}
             id={`rep-${rep.id}`}
@@ -2657,11 +2698,16 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         {nextTurnCoord && (
           <Marker id="goba-next-turn-node" lngLat={nextTurnCoord} anchor="center">
             <View style={styles.nextTurnNodeOuter}>
-              <View style={styles.nextTurnNodeInner}>
+              <View
+                style={[
+                  styles.nextTurnNodeInner,
+                  { backgroundColor: isPinkTheme ? '#DB2777' : '#0284C7' },
+                ]}
+              >
                 <ManeuverArrowIcon
                   type={nav.progress?.nextManeuver?.type ?? nav.route?.maneuvers[1]?.type ?? 8}
-                  size={15}
-                  color="#831843"
+                  size={26}
+                  color="#FFFFFF"
                 />
               </View>
             </View>
@@ -2672,14 +2718,17 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         {uiState === 'navigation' && vehicleDisplayCoord && (
           <Marker id="goba-vehicle-puck" lngLat={vehicleDisplayCoord} anchor="center">
             <View style={styles.vehiclePuckHalo}>
-              <View style={[styles.vehiclePuckCore, { borderColor: activeProfile.routeColor }]}>
+              <View style={[styles.vehiclePuckCore, { borderColor: cursorSkin === 'arrow' ? '#0284C7' : activeProfile.routeColor }]}>
                 <Ionicons
                   name={
                     (NAV_CURSOR_SKINS.find((s) => s.id === cursorSkin)?.icon || 'navigate') as any
                   }
-                  size={20}
+                  size={21}
                   color={
-                    NAV_CURSOR_SKINS.find((s) => s.id === cursorSkin)?.color || activeProfile.routeColor
+                    cursorSkin === 'arrow'
+                      ? '#0284C7'
+                      : NAV_CURSOR_SKINS.find((s) => s.id === cursorSkin)?.color ||
+                        activeProfile.routeColor
                   }
                   style={{
                     transform: [
@@ -5462,9 +5511,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       backgroundColor: isNight
                         ? 'rgba(15, 23, 42, 0.94)'
                         : 'rgba(255, 255, 255, 0.95)',
-                      borderRadius: 22,
-                      paddingHorizontal: 12,
-                      paddingVertical: 10,
+                      borderRadius: 28,
+                      paddingHorizontal: 16,
+                      paddingVertical: 12,
                       borderWidth: 1,
                       borderColor: isNight
                         ? 'rgba(255, 255, 255, 0.14)'
@@ -5627,21 +5676,13 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         activeOpacity={0.8}
                         accessibilityLabel="結束導航"
                         style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: 20,
-                          backgroundColor: isNight
-                            ? 'rgba(239, 68, 68, 0.2)'
-                            : 'rgba(239, 68, 68, 0.12)',
-                          borderWidth: 1,
-                          borderColor: isNight
-                            ? 'rgba(239, 68, 68, 0.45)'
-                            : 'rgba(239, 68, 68, 0.30)',
+                          width: 44,
+                          height: 44,
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}
                       >
-                        <Ionicons name="close" size={22} color={isNight ? '#FCA5A5' : '#DC2626'} />
+                        <Ionicons name="close" size={28} color={isNight ? '#FFFFFF' : '#0F172A'} />
                       </TouchableOpacity>
 
                       {/* 中央：剩餘時間 / 剩餘距離 / 紅綠燈數 / 預計抵達時間 */}
@@ -5650,47 +5691,41 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         activeOpacity={0.8}
                         onPress={() => setShowManeuvers((v) => !v)}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={{ fontSize: 23, fontWeight: '900', color: isNight ? '#FFFFFF' : '#5B2333', letterSpacing: -0.4 }} maxFontSizeMultiplier={1.15}>
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+                          <Text style={{ fontSize: 24, fontWeight: '900', color: isNight ? '#FFFFFF' : '#0F172A', letterSpacing: -0.4 }} maxFontSizeMultiplier={1.15}>
                             {formatDurationZh(remainingSec)}
                           </Text>
-                          <Text style={{ fontSize: 13, color: isNight ? '#64748B' : '#94A3B8' }}>•</Text>
-                          <Text style={{ fontSize: 19, fontWeight: '800', color: isNight ? '#E2E8F0' : '#1E293B' }} maxFontSizeMultiplier={1.15}>
+                          <Text style={{ fontSize: 20, fontWeight: '800', color: isNight ? '#E2E8F0' : '#1E293B' }} maxFontSizeMultiplier={1.15}>
                             {remainingDistKm.toFixed(1)} 公里
                           </Text>
                           {(nav.progress?.remainingTrafficSignalCount ??
                             nav.route?.trafficSignalCount ??
                             0) > 0 && (
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                backgroundColor: isNight
-                                  ? 'rgba(255,255,255,0.1)'
-                                  : 'rgba(15, 23, 42, 0.06)',
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 8,
-                              }}
-                            >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                               <View
                                 style={{
-                                  width: 6,
-                                  height: 6,
+                                  width: 11,
+                                  height: 20,
                                   borderRadius: 3,
-                                  backgroundColor: '#22C55E',
+                                  backgroundColor: isNight ? '#1E293B' : '#E2E8F0',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-evenly',
+                                  paddingVertical: 2,
                                 }}
-                              />
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#FDE68A' : '#15803D' }}>
+                              >
+                                <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#EF4444' }} />
+                                <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#F59E0B' }} />
+                                <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#22C55E' }} />
+                              </View>
+                              <Text style={{ fontSize: 17, fontWeight: '800', color: isNight ? '#E2E8F0' : '#334155' }}>
                                 {nav.progress?.remainingTrafficSignalCount ??
                                   nav.route?.trafficSignalCount}
                               </Text>
                             </View>
                           )}
                         </View>
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: isNight ? '#CBD5E1' : '#7C6270', marginTop: 2 }} numberOfLines={1}>
-                          預計 {formatEtaTime(remainingSec)} 到達 • {nav.destination?.name || '目的地'}
+                        <Text style={{ fontSize: 15, fontWeight: '600', color: isNight ? '#94A3B8' : '#64748B', marginTop: 2 }} numberOfLines={1}>
+                          {formatEtaTime(remainingSec)} 到達
                         </Text>
                       </TouchableOpacity>
 
@@ -5700,17 +5735,13 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         activeOpacity={0.8}
                         accessibilityLabel="路線總覽"
                         style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: 20,
-                          backgroundColor: isNight
-                            ? 'rgba(255, 255, 255, 0.1)'
-                            : 'rgba(236, 72, 153, 0.10)',
+                          width: 44,
+                          height: 44,
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}
                       >
-                        <Ionicons name="map-outline" size={19} color={isNight ? '#F9A8D4' : '#DB2777'} />
+                        <Ionicons name="git-branch-outline" size={24} color={isNight ? '#FFFFFF' : '#0F172A'} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -6635,38 +6666,38 @@ const styles = StyleSheet.create({
   },
   // 下一個轉彎路口高亮標記
   nextTurnNodeOuter: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(236, 72, 153, 0.28)',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(2, 132, 199, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   nextTurnNodeInner: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2.5,
-    borderColor: '#DB2777',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#0284C7',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   vehiclePuckHalo: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: 'rgba(236, 72, 153, 0.22)',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(2, 132, 199, 0.20)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   vehiclePuckCore: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#FFFFFF',
-    borderWidth: 3.5,
-    borderColor: '#EC4899',
+    borderWidth: 2.5,
+    borderColor: '#0284C7',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
