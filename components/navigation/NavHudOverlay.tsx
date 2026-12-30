@@ -1,11 +1,9 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  ComplexJunctionCard,
-  isComplexJunctionManeuver,
-  ManeuverArrowIcon,
-} from '../ManeuverArrowIcon';
+import { ManeuverArrowIcon } from '../ManeuverArrowIcon';
+import { JunctionLaneDiagramCard, LaneGuidanceBar } from './LaneGuidance';
+import { shouldShowLaneGuidance } from '../../navigation/laneGuidance';
 import {
   formatDistanceMetersZh,
   getHighwayCruisePrompt,
@@ -199,12 +197,26 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
           ) : null}
         </View>
 
-        {/* 複雜路口／國道交流道放大指引 */}
+        {/* 車道引導：複雜路口顯示車道示意圖，一般路口顯示車道箭頭列/靠邊提示 */}
         {!cruiseState.isCruise &&
           nextManeuver &&
-          isComplexJunctionManeuver(nextManeuver, distanceToNextTurnMeters) && (
-            <ComplexJunctionCard maneuver={nextManeuver} distanceMeters={distanceToNextTurnMeters} />
-          )}
+          phase !== 'off_route_recalculating' &&
+          (() => {
+            const laneVisibility = shouldShowLaneGuidance(
+              nextManeuver,
+              distanceToNextTurnMeters,
+              speedKmh
+            );
+            if (!laneVisibility.show) return null;
+            return laneVisibility.showDiagram ? (
+              <JunctionLaneDiagramCard
+                maneuver={nextManeuver}
+                distanceMeters={distanceToNextTurnMeters}
+              />
+            ) : (
+              <LaneGuidanceBar maneuver={nextManeuver} isNight={isNight} />
+            );
+          })()}
 
         {/* 左側獨立即時車速圓徽章（有測速預警時自動切換紅框測速樣式） + 精簡測速提示 + 必要狀態提示 */}
         <View style={s.subHudRow}>

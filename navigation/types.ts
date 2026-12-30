@@ -135,6 +135,42 @@ export interface TransitBusStop {
   distanceKm?: number;
 }
 
+/** 車道允許的行駛方向（對應 OSM turn:lanes / Valhalla lane directions） */
+export type LaneDirection =
+  | 'uturn'
+  | 'sharp_left'
+  | 'left'
+  | 'slight_left'
+  | 'through'
+  | 'slight_right'
+  | 'right'
+  | 'sharp_right'
+  | 'merge_to_left'
+  | 'merge_to_right'
+  | 'none';
+
+export interface ManeuverLane {
+  /** 此車道允許的方向；空陣列代表方向未知（只有車道數資料時） */
+  directions: LaneDirection[];
+  /** Valhalla: 是否為目前路線實際使用的車道 */
+  active?: boolean;
+  /** Valhalla: 此車道對目前 maneuver 是否有效 */
+  valid?: boolean;
+}
+
+/**
+ * 車道資料來源（誠實標示，不可混淆）：
+ * - 'valhalla_lanes'：後端透傳 Valhalla maneuver.lanes（directions/active/valid）
+ * - 'turn_lanes'：後端回傳 OSM turn:lanes 字串解析
+ * - 'lane_count'：只有真實車道數，建議車道位置依 maneuver 方向推導
+ * - 'derived_hint'：完全沒有車道資料，僅依 maneuver 類型推導靠左/靠右提示
+ */
+export type LaneGuidanceSource =
+  | 'valhalla_lanes'
+  | 'turn_lanes'
+  | 'lane_count'
+  | 'derived_hint';
+
 export interface RouteManeuver {
   index: number;
   type: number;
@@ -149,6 +185,8 @@ export interface RouteManeuver {
   verifiedLegalUTurn?: boolean;
   hasTrafficSignal?: boolean;
   laneCount?: number | null;
+  lanes?: ManeuverLane[] | null;
+  laneGuidanceSource?: LaneGuidanceSource | null;
   speedLimitKmh?: number | null;
   exitNumber?: string | null;
   signToward?: string | null;

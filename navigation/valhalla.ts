@@ -20,6 +20,7 @@ import {
   auditRouteForMotorcycleRestrictions,
   formatRestrictionWarning,
 } from './motorcycleRestrictions';
+import { parseRawManeuverLanes } from './laneGuidance';
 
 /**
  * 解碼 Valhalla 6 位精度 Polyline，回傳 GeoJSON / MapLibre 標準 [lon, lat][]
@@ -472,7 +473,11 @@ export async function reverseGeocodeLocation(
  */
 function mapRawManeuvers(raw: any): RouteManeuver[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((m: any, idx: number) => ({
+  return raw.map((m: any, idx: number) => {
+    // 車道資料：後端若透傳 Valhalla lanes / OSM turn:lanes 就解析；沒有就維持 null，
+    // 前端只用 lane_count 或靠邊提示，絕不虛構車道方向。
+    const parsedLanes = parseRawManeuverLanes(m);
+    return {
     index: typeof m.index === 'number' ? m.index : idx,
     type: Number(m.type || 0),
     instruction: String(m.instruction || '沿路線行駛'),
@@ -494,10 +499,13 @@ function mapRawManeuvers(raw: any): RouteManeuver[] {
     ),
     hasTrafficSignal: Boolean(m.has_traffic_signal),
     laneCount: typeof m.lane_count === 'number' ? Number(m.lane_count) : null,
+    lanes: parsedLanes?.lanes ?? null,
+    laneGuidanceSource: parsedLanes?.source ?? null,
     speedLimitKmh: typeof m.speed_limit_kmh === 'number' ? Number(m.speed_limit_kmh) : null,
     exitNumber: m.exit_number ? String(m.exit_number) : null,
     signToward: m.sign_toward ? String(m.sign_toward) : null,
-  }));
+    };
+  });
 }
 
 function mapRawTrafficSignals(raw: any): TrafficSignalNode[] {
