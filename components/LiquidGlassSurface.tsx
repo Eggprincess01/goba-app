@@ -19,7 +19,8 @@ export interface LiquidGlassSurfaceProps {
  * - iOS 26+（如 iPhone 16 Pro）：啟用原生 UIGlassEffect（expo-glass-effect GlassView）
  * - iOS 15–18 / 其他平台：自動優雅降級為高質感毛玻璃（expo-blur BlurView + 鏡面高光邊框）
  */
-export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = ({
+export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = React.memo(({
+
   children,
   style,
   contentStyle,
@@ -66,7 +67,7 @@ export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = ({
       ]}
     >
       <BlurView
-        intensity={isDark ? 82 : 76}
+        intensity={isDark ? 64 : 58}
         tint={isDark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
         style={StyleSheet.absoluteFill}
       />
@@ -75,26 +76,26 @@ export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = ({
           StyleSheet.absoluteFill,
           {
             backgroundColor: isDark
-              ? 'rgba(24, 10, 18, 0.62)'
+              ? 'rgba(24, 10, 18, 0.52)'
               : isSakura
-              ? 'rgba(255, 241, 247, 0.62)'
-              : 'rgba(255, 255, 255, 0.65)',
+              ? 'rgba(255, 241, 247, 0.45)'
+              : 'rgba(255, 255, 255, 0.45)',
           },
         ]}
       />
       <View style={[styles.inner, contentStyle]}>{children}</View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   base: {
     overflow: 'hidden',
-    shadowColor: '#1F111A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 8,
+    shadowColor: '#3B1525',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 6,
   },
   inner: {
     position: 'relative',

@@ -112,6 +112,9 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   const routeVersionRef = useRef(0);
   const routeRecoveredUntilTsRef = useRef(0);
   const smoothHeadingRef = useRef(0);
+  const hasSmoothHeadingRef = useRef(false);
+  const lastHeadingTsRef = useRef(0);
+  const lastAppliedGpsTsRef = useRef(0);
   const rawHeadingRef = useRef<number | null>(null);
   const lastGpsFixTsRef = useRef<number>(Date.now());
 
@@ -131,6 +134,9 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   // Section 八：將原始 GPS 方向（rawHeadingDeg 供道路匹配與迴轉完成判定）與視覺平滑方向（headingDeg 供 3D 鏡頭）分開處理，
   // 絕不為了讓地圖動畫平滑而延後實際導航決策！
   const applyAntiDriftGps = useCallback((incoming: GpsSnapshot) => {
+    // 雙路 GPS（前景 watcher + 背景 task）去重：舊 fix 直接丟棄，避免座標/heading 來回跳
+    if (incoming.timestamp && incoming.timestamp <= lastAppliedGpsTsRef.current) return;
+    if (incoming.timestamp) lastAppliedGpsTsRef.current = incoming.timestamp;
     lastGpsFixTsRef.current = Date.now();
     setGpsSignalLost((prevLost) => {
       if (prevLost) recordNavDiagnostic('gps_signal_restored', 'GPS_RESTORED');
@@ -146,7 +152,17 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
     const isMoving = (incoming.speedMps ?? 0) >= 1.2;
     if (isMoving && incoming.headingDeg !== null && incoming.headingDeg >= 0) {
       rawHeadingRef.current = incoming.headingDeg;
-      smoothHeadingRef.current = lerpAngleDeg(smoothHeadingRef.current, incoming.headingDeg, 0.45);
+      if (!hasSmoothHeadingRef.current) {
+        // 第一筆直接賦值，避免地圖從正北慢慢轉過來
+        smoothHeadingRef.current = incoming.headingDeg;
+        hasSmoothHeadingRef.current = true;
+      } else {
+        // 時間常數平滑（τ≈280ms）：不論 fix 間隔 500ms 或 1500ms，手感一致
+        const dtMs = Math.max(16, Math.min(2000, Date.now() - lastHeadingTsRef.current));
+        const alpha = 1 - Math.exp(-dtMs / 280);
+        smoothHeadingRef.current = lerpAngleDeg(smoothHeadingRef.current, incoming.headingDeg, alpha);
+      }
+      lastHeadingTsRef.current = Date.now();
     }
 
     setGps({

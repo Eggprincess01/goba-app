@@ -360,13 +360,13 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
 const s = StyleSheet.create({
   amapTopCard: {
     backgroundColor: 'rgba(15, 23, 42, 0.94)',
-    borderRadius: 26,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    elevation: 10,
+    shadowColor: '#3B1525',
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 6,
     overflow: 'hidden',
   },
   amapTopCardLight: {
@@ -383,7 +383,8 @@ const s = StyleSheet.create({
   },
   navHudDistance: {
     fontSize: 42,
-    fontWeight: '900',
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
     color: '#FFFFFF',
     letterSpacing: -1,
     lineHeight: 46,

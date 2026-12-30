@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   Appearance,
+  BackHandler,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -141,25 +142,35 @@ import { haversineKm } from '../services/api';
 
 const GOBA_MASCOT = require('../assets/icon-small.png');
 
+const MARKER_ANCHOR_CENTER = { x: 0.5, y: 0.5 };
+const MARKER_ANCHOR_BOTTOM = { x: 0.5, y: 1 };
 const Marker: React.FC<{
   id?: string;
   lngLat: [number, number];
   anchor?: 'center' | 'bottom';
   onPress?: () => void;
   children?: React.ReactNode;
-}> = ({ id, lngLat, anchor = 'center', onPress, children }) => (
-  <RNMarker
-    identifier={id}
-    coordinate={{ latitude: lngLat[1], longitude: lngLat[0] }}
-    anchor={anchor === 'bottom' ? { x: 0.5, y: 1 } : { x: 0.5, y: 0.5 }}
-    tracksViewChanges={false}
-    onPress={(e) => {
-      e.stopPropagation?.();
-      onPress?.();
-    }}
-  >
-    {children}
-  </RNMarker>
+}> = React.memo(
+  ({ id, lngLat, anchor = 'center', onPress, children }) => (
+    <RNMarker
+      identifier={id}
+      coordinate={{ latitude: lngLat[1], longitude: lngLat[0] }}
+      anchor={anchor === 'bottom' ? MARKER_ANCHOR_BOTTOM : MARKER_ANCHOR_CENTER}
+      tracksViewChanges={false}
+      onPress={(e) => {
+        e.stopPropagation?.();
+        onPress?.();
+      }}
+    >
+      {children}
+    </RNMarker>
+  ),
+  (prev, next) =>
+    prev.id === next.id &&
+    prev.anchor === next.anchor &&
+    prev.lngLat[0] === next.lngLat[0] &&
+    prev.lngLat[1] === next.lngLat[1] &&
+    prev.children === next.children
 );
 
 const VIEWPORT_POI_STYLE: Record<string, { icon: string; color: string }> = {
@@ -213,11 +224,17 @@ const COCKPIT_CAMERA_PADDING = { top: 265, right: 0, bottom: 30, left: 0 };
  * 接近路口微放大看清轉彎，高速巡航拉遠看更多前方道路。
  */
 function navCameraView(distanceToTurnM: number, speedKmh: number): { zoom: number; pitch: number } {
-  if (distanceToTurnM > 0 && distanceToTurnM < 130) return { zoom: 17.9, pitch: 66 };
-  if (distanceToTurnM > 0 && distanceToTurnM < 320) return { zoom: 17.5, pitch: 64 };
-  if (speedKmh >= 70) return { zoom: 16.7, pitch: 58 };
-  if (speedKmh >= 40) return { zoom: 17.0, pitch: 60 };
-  return { zoom: 17.3, pitch: 62 };
+  // 連續函式：依車速線性拉遠、接近路口線性放大，避免跨門檻瞬間跳 zoom/pitch
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  const speedT = clamp01((speedKmh - 25) / 55); // 25→80 km/h
+  let zoom = 17.35 - speedT * 0.65;
+  let pitch = 62 - speedT * 4;
+  if (distanceToTurnM > 0 && distanceToTurnM < 340) {
+    const turnT = clamp01(1 - distanceToTurnM / 340);
+    zoom += turnT * 0.55;
+    pitch += turnT * 4;
+  }
+  return { zoom, pitch };
 }
 
 /**
@@ -513,6 +530,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   const userPanningRef = useRef(false);
   const lastMarkerTapTsRef = useRef(0);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchSeqRef = useRef(0);
 
   useEffect(() => {
     const sub = Appearance.addChangeListener(({ colorScheme }) => {
@@ -527,6 +545,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     nav.phase === 'off_route_recalculating';
 
   // 明確推導四大 UI 狀態
+  const uiStateRef = useRef<MapUiState>('browse');
   const uiState: MapUiState = useMemo(() => {
     if (isActiveNav || nav.phase === 'arrived') return 'navigation';
     if (isSearchOpen) return 'search';
@@ -541,6 +560,42 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       onTabBarVisibilityChange(uiState === 'browse');
     }
   }, [embeddedInTab, onTabBarVisibilityChange, uiState]);
+
+  uiStateRef.current = uiState;
+  const navMapPadding = useMemo(
+    () =>
+      isActiveNav
+        ? { top: Math.round(winHeight * 0.4), right: 20, bottom: 120, left: 20 }
+        : undefined,
+    [isActiveNav, winHeight]
+  );
+
+  // Android 返回鍵分層攔截，避免直接離開 App
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const state = uiStateRef.current;
+      if (state === 'search') {
+        Keyboard.dismiss();
+        setIsSearchOpen(false);
+        setBindingAnchorSlot(null);
+        setEditingOriginMode(false);
+        setAddingWaypointMode(false);
+        setSearchResults([]);
+        return true;
+      }
+      if (state === 'navigation') {
+        nav.stopNavigation();
+        return true;
+      }
+      if (state === 'route_preview') {
+        nav.clearRoute();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const resolvedMapTheme = useMemo(
     () =>
@@ -586,32 +641,35 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     [nav.favoritePlaces]
   );
 
+  // 路線座標一次性轉換快取；passed/remaining 只 slice（共用物件參照），
+  // 避免每個 GPS tick 整條幾何重新序列化傳給 native
+  const routeLatLngs = useMemo(
+    () =>
+      nav.route && nav.route.coordinates.length >= 2
+        ? nav.route.coordinates.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))
+        : null,
+    [nav.route]
+  );
+  const altRouteLatLngs = useMemo(
+    () =>
+      (nav.primaryRoute?.alternatives || []).map((alt) =>
+        alt.coordinates.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))
+      ),
+    [nav.primaryRoute]
+  );
+  const splitIndex = isActiveNav ? nav.progress?.nearestShapeIndex ?? 0 : 0;
   const { passedCoords, remainingCoords } = useMemo(() => {
-    if (!nav.route || nav.route.coordinates.length < 2) {
-      return { passedCoords: null, remainingCoords: null };
-    }
-    if (isActiveNav && nav.progress) {
-      const { passed, remaining } = splitRouteCoords(
-        nav.route.coordinates,
-        nav.progress.snappedCoord,
-        nav.progress.nearestShapeIndex
-      );
+    if (!routeLatLngs) return { passedCoords: null, remainingCoords: null };
+    if (isActiveNav && splitIndex > 0) {
+      const passed = routeLatLngs.slice(0, splitIndex + 1);
+      const remaining = routeLatLngs.slice(splitIndex);
       return {
-        passedCoords:
-          passed.length >= 2
-            ? passed.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))
-            : null,
-        remainingCoords:
-          remaining.length >= 2
-            ? remaining.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))
-            : null,
+        passedCoords: passed.length >= 2 ? passed : null,
+        remainingCoords: remaining.length >= 2 ? remaining : routeLatLngs,
       };
     }
-    return {
-      passedCoords: null,
-      remainingCoords: nav.route.coordinates.map(([lon, lat]) => ({ latitude: lat, longitude: lon })),
-    };
-  }, [nav.route, isActiveNav, nav.progress?.snappedCoord?.[0], nav.progress?.snappedCoord?.[1]]);
+    return { passedCoords: null, remainingCoords: routeLatLngs };
+  }, [routeLatLngs, isActiveNav, splitIndex]);
 
   // 路線預覽自動縮放涵蓋整條路線
   useEffect(() => {
@@ -793,7 +851,15 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     }
 
     latestCamSnapshotRef.current = { id: bestCam.id, distM: bestDistM, isOverspeed };
-    setActiveCameraAlert({ camera: bestCam, distanceM: bestDistM, isOverspeed });
+    const quantizedDistM = Math.round(bestDistM / 10) * 10;
+    setActiveCameraAlert((prev) =>
+      prev &&
+      prev.camera.id === bestCam.id &&
+      prev.isOverspeed === isOverspeed &&
+      prev.distanceM === quantizedDistM
+        ? prev
+        : { camera: bestCam, distanceM: quantizedDistM, isOverspeed }
+    );
 
     if (nav.voiceEnabled) {
       const camId = bestCam.id;
@@ -1254,7 +1320,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   useEffect(() => {
     if (!isActiveNav || nav.followMode !== 'course' || !vehicleDisplayCoord || !nav.gps) return;
     const now = Date.now();
-    if (now < lastCameraPushRef.current || now - lastCameraPushRef.current < 260) return;
+    if (now < lastCameraPushRef.current || now - lastCameraPushRef.current < 200) return;
     lastCameraPushRef.current = now;
     setIs3D(true);
     const view = navCameraView(nav.progress?.distanceToNextTurnMeters ?? 0, nav.speedKmh);
@@ -1264,7 +1330,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       pitch: view.pitch,
       bearing: nav.gps.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
       padding: COCKPIT_CAMERA_PADDING,
-      duration: 240,
+      duration: 620,
       easing: 'linear',
     });
   }, [
@@ -1287,6 +1353,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     Keyboard.dismiss();
     setIsSearchOpen(false);
     setBindingAnchorSlot(null);
+    setEditingOriginMode(false);
+    setAddingWaypointMode(false);
     setSearchResults([]);
   }, []);
 
@@ -1295,24 +1363,28 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       setSearchQuery(text);
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
       const trimmed = text.trim();
-      if (trimmed.length < 2) {
-        if (trimmed.length === 0) setSearchResults([]);
+      if (trimmed.length === 0) {
+        setSearchResults([]);
+        setSearching(false);
         return;
       }
+      // debounce 期間就進入 loading，避免「找不到」空狀態閃爍；1 字中文地名也搜
+      setSearching(true);
+      const seq = ++searchSeqRef.current;
       searchDebounceRef.current = setTimeout(async () => {
-        setSearching(true);
         try {
           const res = await searchUnifiedPlaces(trimmed, {
             gpsCenter: nav.gps ? { lat: nav.gps.lat, lon: nav.gps.lon } : null,
             mapCenter: mapMovedCenter || nav.effectiveOrigin,
           });
+          if (seq !== searchSeqRef.current) return; // 舊查詢不覆寫新結果
           setSearchResults(res.places);
           if (res.searchBasis) setSearchBasis(res.searchBasis);
           setSearchLatencyMs(res.latencyMs);
         } catch {
           // ignore transient typing errors or aborted requests
         } finally {
-          setSearching(false);
+          if (seq === searchSeqRef.current) setSearching(false);
         }
       }, 280);
     },
@@ -2114,11 +2186,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         style={styles.map}
         provider={Platform.OS === 'ios' ? PROVIDER_DEFAULT : PROVIDER_GOOGLE}
         userInterfaceStyle={isNight ? 'dark' : 'light'}
-        mapPadding={
-          isActiveNav
-            ? { top: Math.round(winHeight * 0.4), right: 20, bottom: 120, left: 20 }
-            : undefined
-        }
+        mapPadding={navMapPadding}
         showsUserLocation={nav.gpsPermission === 'granted' && uiState !== 'navigation'}
         showsMyLocationButton={false}
         showsCompass={uiState !== 'navigation'}
@@ -2189,10 +2257,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
           const isProgrammaticCockpitPush =
             Date.now() < lastCameraPushRef.current + 450;
-          const isGesture =
-            userPanningRef.current ||
-            details?.isGesture === true ||
-            !isProgrammaticCockpitPush;
+          // 只信手勢訊號，不反推：程式化鏡頭（fitBounds/easeTo）不再被誤判為拖曳
+          const isGesture = userPanningRef.current || details?.isGesture === true;
           userPanningRef.current = false;
 
           if (isGesture) {
@@ -2226,7 +2292,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           <Polyline
             coordinates={passedCoords}
             strokeColor="rgba(148,163,184,0.75)"
-            strokeWidth={9}
+            strokeWidth={5}
             lineCap="round"
             lineJoin="round"
           />
@@ -2240,7 +2306,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             return (
               <Polyline
                 key={`alt-route-${altIdx}`}
-                coordinates={alt.coordinates.map(([lon, lat]) => ({ latitude: lat, longitude: lon }))}
+                coordinates={altRouteLatLngs[idx] || []}
                 strokeColor={isNight ? '#64748B' : '#94A3B8'}
                 strokeWidth={6}
                 lineCap="round"
@@ -2256,23 +2322,23 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             {uiState === 'navigation' && (
               <Polyline
                 coordinates={remainingCoords}
-                strokeColor={isPinkTheme ? 'rgba(236,72,153,0.28)' : 'rgba(34,197,94,0.30)'}
-                strokeWidth={24}
+                strokeColor="rgba(219,39,119,0.18)"
+                strokeWidth={18}
                 lineCap="round"
                 lineJoin="round"
               />
             )}
             <Polyline
               coordinates={remainingCoords}
-              strokeColor={isPinkTheme ? '#9D174D' : '#065F46'}
-              strokeWidth={uiState === 'navigation' ? 16 : 10}
+              strokeColor="#831843"
+              strokeWidth={uiState === 'navigation' ? 13 : 9}
               lineCap="round"
               lineJoin="round"
             />
             <Polyline
               coordinates={remainingCoords}
-              strokeColor={isPinkTheme ? '#EC4899' : '#22C55E'}
-              strokeWidth={uiState === 'navigation' ? 11 : 6}
+              strokeColor="#DB2777"
+              strokeWidth={uiState === 'navigation' ? 9 : 6}
               lineCap="round"
               lineJoin="round"
             />
@@ -2701,7 +2767,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               <View
                 style={[
                   styles.nextTurnNodeInner,
-                  { backgroundColor: isPinkTheme ? '#DB2777' : '#0284C7' },
+                  { backgroundColor: '#831843' },
                 ]}
               >
                 <ManeuverArrowIcon
@@ -2782,7 +2848,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             anchor="bottom"
           >
             <View style={styles.destMarkerWrap}>
-              <LinearGradient colors={['#F472B6', '#DB2777']} style={styles.destMarkerBadge}>
+              <LinearGradient colors={['#DB2777', '#DB2777']} style={styles.destMarkerBadge}>
                 <Ionicons name="flag" size={15} color="#FFFFFF" />
               </LinearGradient>
               <View style={styles.destMarkerTip} />
@@ -2835,7 +2901,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               >
                 <Ionicons name="partly-sunny" size={14} color={isNight ? '#FBBF24' : '#64748B'} />
                 <Text style={{ fontSize: 13, fontWeight: '700', color: isNight ? '#F8FAFC' : '#0F172A' }}>
-                  {weatherTemp != null ? `${Math.round(weatherTemp)}°` : '22°'}
+                  {weatherTemp != null ? `${Math.round(weatherTemp)}°` : '--°'}
                 </Text>
               </LiquidGlassSurface>
 
@@ -3690,11 +3756,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       }}
                     >
                       <Text style={styles.searchSectionLabel}>
-                        搜尋依據：{searchBasis} ({searchResults.length} 筆)
+                        搜尋結果（{searchResults.length} 筆）
                       </Text>
-                      {searchLatencyMs !== null && (
-                        <Text style={{ fontSize: 11, color: '#9CA3AF' }}>{searchLatencyMs} ms</Text>
-                      )}
                     </View>
                     {searchResults.map((p) => {
                       const isClosed = p.businessStatus === 'closed_permanently';
@@ -3780,9 +3843,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
                             {(p.openingHours || p.phone) && (
                               <Text style={styles.metaMicroText} numberOfLines={1}>
-                                {p.openingHours ? `🕒 ${p.openingHours}` : ''}
+                                {p.openingHours ? `營業時間 ${p.openingHours}` : ''}
                                 {p.openingHours && p.phone ? '  •  ' : ''}
-                                {p.phone ? `📞 ${p.phone}` : ''}
+                                {p.phone ? `電話 ${p.phone}` : ''}
                               </Text>
                             )}
 
@@ -4043,7 +4106,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <View style={[styles.placeCatBadge, { backgroundColor: '#DBEAFE' }]}>
                             <Text style={[styles.placeCatBadgeText, { color: '#1D4ED8' }]}>
-                              🚌 {selectedTransitStop.directionLabel}
+                              {selectedTransitStop.directionLabel}
                             </Text>
                           </View>
                           {typeof selectedTransitStop.distanceKm === 'number' && (
@@ -4153,7 +4216,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           }}
                         >
                           <LinearGradient
-                            colors={['#F472B6', '#DB2777']}
+                            colors={['#DB2777', '#DB2777']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.primaryGradBtn}
@@ -4172,7 +4235,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <View style={[styles.placeCatBadge, { backgroundColor: '#FEF3C7' }]}>
                             <Text style={[styles.placeCatBadgeText, { color: '#B45309' }]}>
-                              🚲 YouBike 2.0 / 2.0E
+                              YouBike 2.0 / 2.0E
                             </Text>
                           </View>
                           {typeof selectedYouBike.distanceKm === 'number' && (
@@ -4285,7 +4348,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           }}
                         >
                           <LinearGradient
-                            colors={['#F472B6', '#DB2777']}
+                            colors={['#DB2777', '#DB2777']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.primaryGradBtn}
@@ -4465,7 +4528,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           <View style={{ gap: 4 }}>
                             {nav.inspectedPlace.openingHours && (
                               <Text style={styles.metaMicroText}>
-                                🕒 營業時間：{nav.inspectedPlace.openingHours}
+                                營業時間：{nav.inspectedPlace.openingHours}
                               </Text>
                             )}
                             {nav.inspectedPlace.phone && (
@@ -4475,7 +4538,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                 }
                               >
                                 <Text style={[styles.metaMicroText, { color: '#2563EB' }]}>
-                                  📞 電話：{nav.inspectedPlace.phone}（點擊撥打）
+                                  電話：{nav.inspectedPlace.phone}（點擊撥打）
                                 </Text>
                               </TouchableOpacity>
                             )}
@@ -4539,7 +4602,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           onPress={() => nav.calculateRoute(nav.inspectedPlace!)}
                         >
                           <LinearGradient
-                            colors={['#F472B6', '#DB2777']}
+                            colors={['#DB2777', '#DB2777']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.primaryGradBtn}
@@ -5058,7 +5121,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         鍋巴正在計算{activeProfile.label}最佳路線...
                       </Text>
                       <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
-                        Valhalla 台灣道路引擎分析中
+                        正在規劃最佳路線…
                       </Text>
                     </View>
                   </View>
@@ -5902,7 +5965,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
-                    📍 定位
+                    定位
                   </Text>
                 )}
               </TouchableOpacity>
@@ -5972,7 +6035,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     ? `${feedbackManualPin ? '✓ 已手動標記' : '✓ 門牌解析座標'}：${feedbackLat.toFixed(
                         5
                       )}, ${feedbackLon.toFixed(5)}（點擊地圖可微調）`
-                    : '⚠️ 請按「📍 定位」解析門牌，或直接點擊此地圖標記正確位置'}
+                    : '⚠️ 請按「定位」解析門牌，或直接點擊此地圖標記正確位置'}
                 </Text>
               </View>
             </View>
@@ -6024,7 +6087,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               disabled={feedbackSubmitting}
               onPress={handleSubmitFeedback}
             >
-              <LinearGradient colors={['#F472B6', '#DB2777']} style={styles.primaryGradBtn}>
+              <LinearGradient colors={['#DB2777', '#DB2777']} style={styles.primaryGradBtn}>
                 {feedbackSubmitting ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
@@ -6040,6 +6103,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         </KeyboardAvoidingView>
       </Modal>
 
+      {alongRouteOpen && (
       <AlongRouteSearch
         visible={alongRouteOpen}
         isNight={isNight}
@@ -6065,7 +6129,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         }}
         onClose={() => setAlongRouteOpen(false)}
       />
+      )}
 
+      {fleetModalOpen && (
       <FleetModal
         visible={fleetModalOpen}
         isNight={isNight}
@@ -6139,6 +6205,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           nav.calculateRoute(place);
         }}
       />
+      )}
+      {extrasModalOpen && (
       <ExtrasModal
         visible={extrasModalOpen}
         isNight={isNight}
@@ -6241,6 +6309,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           }
         }}
       />
+      )}
     </View>
   );
 };
