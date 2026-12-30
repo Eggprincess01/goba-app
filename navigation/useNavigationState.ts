@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as KeepAwake from 'expo-keep-awake';
@@ -42,6 +42,12 @@ import {
 } from './navEngine';
 import { fetchValhallaRoute } from './valhalla';
 import { getVehicleProfile } from './vehicleRestrictions';
+import {
+  machineStateToPhase,
+  phaseToMachineState,
+  transition,
+} from './navMachine';
+import { loadNavPreferences, saveNavPreferences } from './preferences';
 
 const KEEP_AWAKE_TAG = 'goba-maps-active-navigation';
 const ACTIVE_NAV_SESSION_KEY = 'goba_active_nav_session_v1';
@@ -60,7 +66,12 @@ export interface SavedNavSession {
 }
 
 export function useNavigationState(initialRegionCenter: Coordinate) {
-  const [phase, setPhase] = useState<NavigationPhase>('idle');
+  // 導航狀態機（重新設計）：phase 為 machine state 的衍生值，舊 setPhase 以 FORCE 相容
+  const [machineState, dispatchNav] = useReducer(transition, 'idle' as const);
+  const phase: NavigationPhase = machineStateToPhase(machineState);
+  const setPhase = useCallback((next: NavigationPhase) => {
+    dispatchNav({ type: 'FORCE', state: phaseToMachineState(next) });
+  }, []);
   const [vehicleType, setVehicleType] = useState<VehicleClassId>('car');
   const [avoidTolls, setAvoidTolls] = useState(false);
   const [avoidHighways, setAvoidHighways] = useState(false);
@@ -97,6 +108,27 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   const [inspectedPlace, setInspectedPlace] = useState<SearchPlace | null>(null);
 
   const voiceAdapter = useMemo(() => createExpoVoiceAdapter(true), []);
+
+  // 偏好持久化：車種/語音/避開選項（主題與游標皮膚由 NavigationScreen 存同一份）
+  const prefsLoadedRef = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    loadNavPreferences().then((prefs) => {
+      if (!alive) return;
+      if (prefs.vehicleType) setVehicleType(prefs.vehicleType);
+      if (typeof prefs.avoidTolls === 'boolean') setAvoidTolls(prefs.avoidTolls);
+      if (typeof prefs.avoidHighways === 'boolean') setAvoidHighways(prefs.avoidHighways);
+      if (typeof prefs.voiceEnabled === 'boolean') setVoiceEnabled(prefs.voiceEnabled);
+      if (prefs.voiceMode) setVoiceModeState(prefs.voiceMode);
+      if (typeof prefs.voiceRate === 'number') setVoiceRate(prefs.voiceRate);
+      prefsLoadedRef.current = true;
+    });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!prefsLoadedRef.current) return;
+    saveNavPreferences({ vehicleType, avoidTolls, avoidHighways, voiceEnabled, voiceMode, voiceRate });
+  }, [vehicleType, avoidTolls, avoidHighways, voiceEnabled, voiceMode, voiceRate]);
 
   const watcherRef = useRef<Location.LocationSubscription | null>(null);
   const simTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1175,6 +1207,8 @@ export function useNavigationState(initialRegionCenter: Coordinate) {
   return {
     phase,
     setPhase,
+    machineState,
+    dispatchNav,
     vehicleType,
     setVehicleType: selectVehicleType,
     avoidTolls,

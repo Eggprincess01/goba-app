@@ -66,6 +66,10 @@ import {
 import { estimateTollFromManeuvers } from '../navigation/routeInsights';
 import { getPlaceOpenStatus } from '../navigation/placeStatus';
 import { useFleetMode } from '../navigation/fleet';
+import { useDeadReckoning } from '../navigation/deadReckoning';
+import { loadNavPreferences, saveNavPreferences } from '../navigation/preferences';
+import { PressableScale } from '../components/navigation/PressableScale';
+import { colors as tokenColors } from '../styles/tokens';
 import { findNearbyApplePoiNative, openInAppleMapsNative } from '../modules/apple-map-search';
 import {
   appendTripRecord,
@@ -416,6 +420,21 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
   }, [initialDestination]);
 
   const [themePref, setThemePref] = useState<MapThemePreference>('auto');
+  const screenPrefsLoadedRef = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    loadNavPreferences().then((prefs) => {
+      if (!alive) return;
+      if (prefs.themePref) setThemePref(prefs.themePref);
+      if (prefs.cursorSkin) setCursorSkin(prefs.cursorSkin as NavCursorSkin);
+      screenPrefsLoadedRef.current = true;
+    });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!screenPrefsLoadedRef.current) return;
+    saveNavPreferences({ themePref, cursorSkin });
+  }, [themePref, cursorSkin]);
   const [systemScheme, setSystemScheme] = useState<'light' | 'dark' | null>(
     Appearance.getColorScheme() ?? 'light'
   );
@@ -1084,22 +1103,36 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     };
   }, [showInteractiveTransitStops, transitGridLat, transitGridLon, isTransitFocus]);
 
+  // 底部 sheet 跟手拖曳（重新設計）：拖曳時 translateY 跟手，放開 spring 回位並依方向/速度收合或展開
+  const sheetTranslateY = useRef(new Animated.Value(0)).current;
   const sheetPanResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, gesture) =>
           Math.abs(gesture.dy) > 10 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.4,
+        onPanResponderMove: (_, gesture) => {
+          sheetTranslateY.setValue(Math.max(-24, Math.min(140, gesture.dy)));
+        },
         onPanResponderRelease: (_, gesture) => {
-          if (gesture.dy > 24) {
+          Animated.spring(sheetTranslateY, {
+            toValue: 0,
+            useNativeDriver: true,
+            speed: 18,
+            bounciness: 4,
+          }).start();
+          if (gesture.dy > 36 || gesture.vy > 0.6) {
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setSheetCollapsed(true);
-          } else if (gesture.dy < -24) {
+          } else if (gesture.dy < -36 || gesture.vy < -0.6) {
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setSheetCollapsed(false);
           }
         },
+        onPanResponderTerminate: () => {
+          Animated.spring(sheetTranslateY, { toValue: 0, useNativeDriver: true }).start();
+        },
       }),
-    []
+    [sheetTranslateY]
   );
 
   // Browse 地圖放大至社區層級 (>=15.2) 時自動載入周邊 YouBike 2.0 / 2.0E，並依縮放層級控制顯示密度與精簡/完整樣式
@@ -1316,32 +1349,43 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
     }
   }, [isActiveNav, vehicleDisplayCoord?.[0], vehicleDisplayCoord?.[1]]);
 
-  // 3D 車輛座艙視角
-  useEffect(() => {
-    if (!isActiveNav || nav.followMode !== 'course' || !vehicleDisplayCoord || !nav.gps) return;
-    const now = Date.now();
-    if (now < lastCameraPushRef.current || now - lastCameraPushRef.current < 200) return;
-    lastCameraPushRef.current = now;
-    setIs3D(true);
-    const view = navCameraView(nav.progress?.distanceToNextTurnMeters ?? 0, nav.speedKmh);
-    cameraRef.current?.easeTo({
-      center: vehicleDisplayCoord,
-      zoom: view.zoom,
-      pitch: view.pitch,
-      bearing: nav.gps.headingDeg && nav.gps.headingDeg >= 0 ? nav.gps.headingDeg : 0,
-      padding: COCKPIT_CAMERA_PADDING,
-      duration: 620,
-      easing: 'linear',
-    });
-  }, [
-    isActiveNav,
-    nav.followMode,
-    vehicleDisplayCoord?.[0],
-    vehicleDisplayCoord?.[1],
-    nav.gps?.headingDeg,
-    nav.progress?.distanceToNextTurnMeters,
-    nav.speedKmh,
-  ]);
+  // 3D 車輛座艙視角（重新設計）：rAF 死算推估每幀插值相機，GPS 到達平滑校正
+  const drViewRef = useRef({ distanceToTurnM: 0, speedKmh: 0 });
+  drViewRef.current = {
+    distanceToTurnM: nav.progress?.distanceToNextTurnMeters ?? 0,
+    speedKmh: nav.speedKmh,
+  };
+  const drSample = useMemo(
+    () =>
+      vehicleDisplayCoord && nav.gps
+        ? {
+            lat: vehicleDisplayCoord[1],
+            lon: vehicleDisplayCoord[0],
+            headingDeg: nav.gps.headingDeg,
+            speedMps: nav.gps.speedMps,
+            timestamp: nav.gps.timestamp,
+          }
+        : null,
+    [vehicleDisplayCoord, nav.gps]
+  );
+  useDeadReckoning({
+    enabled: isActiveNav && nav.followMode === 'course',
+    sample: drSample,
+    frameIntervalMs: 33,
+    onFrame: (pose) => {
+      if (Date.now() < lastCameraPushRef.current) return;
+      const view = navCameraView(drViewRef.current.distanceToTurnM, drViewRef.current.speedKmh);
+      cameraRef.current?.easeTo({
+        center: [pose.lon, pose.lat],
+        zoom: view.zoom,
+        pitch: view.pitch,
+        bearing: pose.headingDeg,
+        padding: COCKPIT_CAMERA_PADDING,
+        duration: 100,
+        easing: 'linear',
+      });
+    },
+  });
 
   const handleOpenSearch = useCallback((slotToBind?: 'home' | 'work') => {
     setBindingAnchorSlot(slotToBind || null);
@@ -4051,10 +4095,11 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
 
       {/* ==================== 底部可收合動態資訊卡（Priority 2.5：依 Browse / Route Preview / Navigation 切換） ==================== */}
       {uiState !== 'search' && (
-        <View
+        <Animated.View
           {...sheetPanResponder.panHandlers}
           style={[
             styles.bottomSheetOuter,
+            { transform: [{ translateY: sheetTranslateY }] },
             embeddedInTab && uiState === 'browse' && { bottom: isLandscape ? 78 : 92 },
             isLandscape && {
               bottom: embeddedInTab && uiState === 'browse' ? 78 : 12,
@@ -4094,6 +4139,18 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                   ]}
                 />
               </TouchableOpacity>
+            )}
+
+            {/* 收合態保留開始導航 CTA（重新設計）：預覽收合時不用展開就能出發 */}
+            {uiState === 'route_preview' && sheetCollapsed && nav.route && (
+              <PressableScale onPress={handleStartNavigationPress} style={{ marginTop: 4 }}>
+                <View style={[styles.primaryGradBtn, { backgroundColor: tokenColors.brand }]}>
+                  <Ionicons name="navigate" size={16} color="#FFFFFF" />
+                  <Text style={styles.primaryBtnText}>
+                    開始導航 · {Math.max(1, Math.round(nav.route.durationSec / 60))} 分鐘 · {nav.route.distanceKm.toFixed(1)} 公里
+                  </Text>
+                </View>
+              </PressableScale>
             )}
 
             {/* ---------- 狀態 A：Browse（公車站牌 / YouBike / 地點詳情 / 分類多筆結果清單 / 快捷通勤） ---------- */}
@@ -4505,7 +4562,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                     key={cand.id}
                                     style={[
                                       styles.optChip,
-                                      selected && { backgroundColor: '#DB2777' },
+                                      selected && { backgroundColor: tokenColors.brand },
                                     ]}
                                     onPress={() => handleInspectPlaceOnMap(cand)}
                                   >
@@ -4658,7 +4715,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           <TouchableOpacity
                             style={[
                               styles.optChip,
-                              categoryFilterOpenNow && { backgroundColor: '#DB2777' },
+                              categoryFilterOpenNow && { backgroundColor: tokenColors.brand },
                             ]}
                             onPress={() => setCategoryFilterOpenNow((v) => !v)}
                           >
@@ -5869,7 +5926,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               </>
             )}
           </LiquidGlassSurface>
-        </View>
+        </Animated.View>
       )}
 
       {/* ==================== 回報地點錯誤 Modal（Section 九：支援搬遷、地址錯誤、停業、名稱錯誤、重複、缺少地點） ==================== */}
@@ -5921,7 +5978,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 return (
                   <TouchableOpacity
                     key={it.key}
-                    style={[styles.optChip, active && { backgroundColor: '#DB2777' }]}
+                    style={[styles.optChip, active && { backgroundColor: tokenColors.brand }]}
                     onPress={() => setFeedbackIssueType(it.key as any)}
                   >
                     <Text style={[styles.optChipText, active && { color: '#FFFFFF' }]}>
