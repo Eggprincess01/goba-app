@@ -97,7 +97,7 @@ export function ProfileTab({
               </View>
               <View style={styles.oilColDivider} />
               <View style={styles.quotaCol}>
-                <Text style={[styles.quotaVal, { color: '#DB2777' }]}>{userFavorites.length}</Text>
+                <Text style={[styles.quotaVal, { color: '#C7530A' }]}>{userFavorites.length}</Text>
                 <Text style={styles.quotaLbl}>收藏車牌</Text>
               </View>
             </View>
@@ -214,7 +214,7 @@ export function ProfileTab({
 
         <TouchableOpacity style={styles.settingItem} onPress={onOpenAccountSettings}>
           <View style={styles.settingLeft}>
-            <Ionicons name="person-circle-outline" size={20} color="#DB2777" />
+            <Ionicons name="person-circle-outline" size={20} color="#C7530A" />
             <Text style={styles.settingText}>帳戶資訊設定</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, maxWidth: '50%' }}>

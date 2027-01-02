@@ -91,7 +91,7 @@ export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = React.memo(
 const styles = StyleSheet.create({
   base: {
     overflow: 'hidden',
-    shadowColor: '#3B1525',
+    shadowColor: '#151A20',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 16,

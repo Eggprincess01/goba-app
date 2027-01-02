@@ -197,8 +197,8 @@ export const TransitPanel: React.FC<TransitPanelProps> = ({
     [expandedStopId, loadArrivals, onSelectStop]
   );
 
-  const textMain = isNight ? '#F8FAFC' : '#3B1525';
-  const textSub = isNight ? '#CBD5E1' : '#7C6270';
+  const textMain = isNight ? '#F8FAFC' : '#151A20';
+  const textSub = isNight ? '#CBD5E1' : '#68707A';
   const cardBg = isNight ? 'rgba(30, 41, 59, 0.72)' : 'rgba(255, 255, 255, 0.72)';
   const cardBorder = isNight ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.92)';
 
@@ -233,7 +233,7 @@ export const TransitPanel: React.FC<TransitPanelProps> = ({
         </View>
         {walkingSummary && <Text style={[s.summaryText, { color: textSub }]}>{walkingSummary}</Text>}
         <View style={s.noticeRow}>
-          <Ionicons name="key-outline" size={14} color="#9D174D" />
+          <Ionicons name="key-outline" size={14} color="#9A3F0A" />
           <Text style={[s.noticeText, { color: textSub }]}>
             尚未設定 TDX 金鑰，暫時無法在 App 內查詢即時班次；可先用下方按鈕開啟地圖查班次。設定方式見
             docs/TDX設定說明.md。
@@ -258,7 +258,7 @@ export const TransitPanel: React.FC<TransitPanelProps> = ({
           activeOpacity={0.8}
           accessibilityLabel="重新查詢附近站點"
         >
-          <Ionicons name="refresh" size={14} color="#9D174D" />
+          <Ionicons name="refresh" size={14} color="#9A3F0A" />
           <Text style={s.refreshText}>更新</Text>
         </TouchableOpacity>
       </View>
@@ -295,7 +295,7 @@ export const TransitPanel: React.FC<TransitPanelProps> = ({
 
       {loading ? (
         <View style={s.stateRow}>
-          <ActivityIndicator size="small" color="#EC4899" />
+          <ActivityIndicator size="small" color="#E86A17" />
           <Text style={[s.stateText, { color: textSub }]}>查詢{focusName}附近站點中…</Text>
         </View>
       ) : errorMessage ? (
@@ -351,7 +351,7 @@ export const TransitPanel: React.FC<TransitPanelProps> = ({
                 <View style={s.arrivalsBox}>
                   {arrivals.kind === 'loading' && (
                     <View style={s.stateRow}>
-                      <ActivityIndicator size="small" color="#EC4899" />
+                      <ActivityIndicator size="small" color="#E86A17" />
                       <Text style={[s.stateText, { color: textSub }]}>查詢即時到站中…</Text>
                     </View>
                   )}
@@ -439,7 +439,7 @@ const s = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255, 240, 246, 0.85)',
   },
-  refreshText: { fontSize: 11, fontWeight: '700', color: '#9D174D' },
+  refreshText: { fontSize: 11, fontWeight: '700', color: '#9A3F0A' },
   summaryText: { fontSize: 12, fontWeight: '600', marginTop: 6 },
   noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 8 },
   noticeText: { flex: 1, fontSize: 12, lineHeight: 17 },
@@ -451,10 +451,10 @@ const s = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F3D1E2',
+    borderColor: '#E4DCCB',
     backgroundColor: 'rgba(255, 255, 255, 0.65)',
   },
-  focusChipActive: { backgroundColor: '#EC4899', borderColor: '#EC4899' },
+  focusChipActive: { backgroundColor: '#E86A17', borderColor: '#E86A17' },
   focusChipText: { fontSize: 11, fontWeight: '800' },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
   stateText: { fontSize: 12, lineHeight: 17, paddingVertical: 4 },
@@ -472,7 +472,7 @@ const s = StyleSheet.create({
   arrivalsBox: { paddingLeft: 46, paddingBottom: 10, gap: 6 },
   arrivalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   arrivalMain: { flex: 1, fontSize: 12, fontWeight: '700' },
-  arrivalEta: { fontSize: 12, fontWeight: '900', color: '#DB2777' },
+  arrivalEta: { fontSize: 12, fontWeight: '900', color: '#C7530A' },
   sourceText: { fontSize: 10, marginTop: 10 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   secondaryBtn: {

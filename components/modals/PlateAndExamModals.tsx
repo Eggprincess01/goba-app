@@ -85,7 +85,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>🚙 全台車牌即時查詢</Text>
             <TouchableOpacity onPress={onClosePlateModal}>
-              <Ionicons name="close-circle" size={26} color="#9D174D" />
+              <Ionicons name="close-circle" size={26} color="#9A3F0A" />
             </TouchableOpacity>
           </View>
 
@@ -137,7 +137,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
           </Text>
 
           {plateLoading ? (
-            <ActivityIndicator size="large" color="#EC4899" style={{ marginVertical: 28 }} />
+            <ActivityIndicator size="large" color="#E86A17" style={{ marginVertical: 28 }} />
           ) : plateError ? (
             <View style={{ alignItems: 'center', paddingVertical: 24, gap: 10 }}>
               <Text style={[styles.emptyText, { color: '#DC2626', marginVertical: 0 }]}>{plateError}</Text>
@@ -177,7 +177,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
                         <Text style={styles.plateOfficeText}>{p.motor_vehicles_office}</Text>
                       </View>
                       <TouchableOpacity style={styles.favSmallBtn} onPress={() => onFavoritePlate(p)}>
-                        <Ionicons name="heart-outline" size={16} color="#DB2777" />
+                        <Ionicons name="heart-outline" size={16} color="#C7530A" />
                         <Text style={styles.favSmallText}>收藏</Text>
                       </TouchableOpacity>
                     </View>
@@ -212,7 +212,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>🏍️ 全台考照即時名額</Text>
             <TouchableOpacity onPress={onCloseExamModal}>
-              <Ionicons name="close-circle" size={26} color="#9D174D" />
+              <Ionicons name="close-circle" size={26} color="#9A3F0A" />
             </TouchableOpacity>
           </View>
 
@@ -248,7 +248,7 @@ export const PlateAndExamModals: React.FC<PlateAndExamModalsProps> = ({
           </Text>
 
           {examLoading ? (
-            <ActivityIndicator size="large" color="#EC4899" style={{ marginVertical: 28 }} />
+            <ActivityIndicator size="large" color="#E86A17" style={{ marginVertical: 28 }} />
           ) : (
             <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
               {filteredExamSlots.length === 0 ? (

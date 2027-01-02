@@ -112,24 +112,24 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
     return (
       <View style={{ gap: 8 }}>
         {/* 頂部大型轉向提示卡片（對齊高德導航結構，支援日間白/夜間黑雙色） */}
-        <View style={[s.amapTopCard, !isNight && s.amapTopCardLight]}>
+        <View style={s.amapTopCard}>
           <View style={s.navHudMain}>
             <ManeuverArrowIcon
               type={cruiseState.arrowType}
               size={46}
-              color={isNight ? '#FFFFFF' : '#0F172A'}
+              color="#FFFFFF"
             />
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Text style={[s.navHudDistance, !isNight && { color: '#0F172A' }]} maxFontSizeMultiplier={1.1}>
+              <Text style={s.navHudDistance} maxFontSizeMultiplier={1.1}>
                 {distanceValue}
                 {distanceUnit ? (
-                  <Text style={[s.navHudDistanceUnit, !isNight && { color: '#94A3B8' }]}>
+                  <Text style={s.navHudDistanceUnit}>
                     {distanceUnit}
                   </Text>
                 ) : null}
               </Text>
               <Text
-                style={[s.navHudRoadName, !isNight && { color: '#1E293B' }]}
+                style={s.navHudRoadName}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.65}
@@ -140,7 +140,7 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
             </View>
 
             <TouchableOpacity
-              style={[s.voiceQuickBtn, !isNight && { backgroundColor: 'rgba(236, 72, 153, 0.12)' }]}
+              style={s.voiceQuickBtn}
               onPress={onCycleVoiceMode ?? onToggleVoice}
               activeOpacity={0.75}
               accessibilityLabel="切換語音播報模式"
@@ -154,13 +154,13 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
                     : 'volume-high'
                 }
                 size={17}
-                color={effectiveVoiceMode === 'mute' ? '#94A3B8' : isNight ? '#F9A8D4' : '#DB2777'}
+                color={effectiveVoiceMode === 'mute' ? '#9AA3AD' : '#FF8A3D'}
               />
               <Text
                 style={{
                   fontSize: 9,
                   fontWeight: '800',
-                  color: effectiveVoiceMode === 'mute' ? '#94A3B8' : isNight ? '#F9A8D4' : '#DB2777',
+                  color: effectiveVoiceMode === 'mute' ? '#9AA3AD' : '#FF8A3D',
                   marginTop: -2,
                 }}
               >
@@ -170,8 +170,8 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
           </View>
 
           {cruiseState.isCruise && phase !== 'off_route_recalculating' && (
-            <View style={[s.thenStrip, !isNight && { backgroundColor: 'rgba(241, 245, 249, 0.92)' }]}>
-              <Text style={[s.thenText, !isNight && { color: '#334155' }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+            <View style={s.thenStrip}>
+              <Text style={s.thenText} numberOfLines={1} maxFontSizeMultiplier={1.1}>
                 {cruiseState.headline}
               </Text>
             </View>
@@ -184,12 +184,12 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
               </Text>
             </View>
           ) : !cruiseState.isCruise && thenManeuver ? (
-            <View style={[s.thenStrip, !isNight && { backgroundColor: 'rgba(241, 245, 249, 0.92)' }]}>
-              <Text style={[s.thenLabel, !isNight && { color: '#DB2777' }]} maxFontSizeMultiplier={1.2}>
+            <View style={s.thenStrip}>
+              <Text style={s.thenLabel} maxFontSizeMultiplier={1.2}>
                 接著
               </Text>
-              <ManeuverArrowIcon type={thenManeuver.type} size={15} color={isNight ? '#F472B6' : '#DB2777'} />
-              <Text style={[s.thenText, !isNight && { color: '#334155' }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              <ManeuverArrowIcon type={thenManeuver.type} size={15} color="#FF8A3D" />
+              <Text style={s.thenText} numberOfLines={1} maxFontSizeMultiplier={1.1}>
                 {getShortManeuverActionZh(thenManeuver)}
                 {thenManeuver.streetNames?.[0] ? ` ${thenManeuver.streetNames[0]}` : ''}
               </Text>
@@ -345,7 +345,7 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
               )}
               {isSimulating && (
                 <View style={pillStyle}>
-                  <View style={[s.statusDot, { backgroundColor: '#EC4899' }]} />
+                  <View style={[s.statusDot, { backgroundColor: '#E86A17' }]} />
                   <Text style={tagTextStyle}>模擬導航 ({commandState})</Text>
                 </View>
               )}
@@ -359,11 +359,11 @@ export const NavHudOverlay: React.FC<NavHudOverlayProps> = React.memo(
 
 const s = StyleSheet.create({
   amapTopCard: {
-    backgroundColor: 'rgba(15, 23, 42, 0.94)',
-    borderRadius: 20,
+    backgroundColor: '#14181F',
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
-    shadowColor: '#3B1525',
+    shadowColor: '#151A20',
     shadowOpacity: 0.16,
     shadowRadius: 16,
     elevation: 6,
@@ -392,7 +392,7 @@ const s = StyleSheet.create({
   navHudDistanceUnit: {
     fontSize: 19,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: '#FF8A3D',
   },
   navHudRoadName: {
     flex: 1,
@@ -419,7 +419,7 @@ const s = StyleSheet.create({
   thenLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#F472B6',
+    color: '#FF8A3D',
   },
   thenText: {
     flex: 1,
@@ -447,10 +447,10 @@ const s = StyleSheet.create({
     gap: 8,
   },
   speedCircleBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(15, 23, 42, 0.90)',
+    width: 62,
+    height: 62,
+    borderRadius: 18,
+    backgroundColor: '#14181F',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.18)',
     alignItems: 'center',

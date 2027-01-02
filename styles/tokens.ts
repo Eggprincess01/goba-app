@@ -3,7 +3,7 @@
  *
  * 單一視覺來源：新元件一律從這裡取色 / 間距 / 圓角 / 字級 / 陰影 / 動效，
  * 不要再在元件裡散落硬編碼 hex 與 magic number。
- * 品牌主色為實色深粉（已去漸層），文字為深梅紫系。
+ * 焦糖墨設計系統：深墨文字、暖紙底、焦糖橘品牌色（鍋巴的焦香色），實色平面、不用玻璃擬態。
  */
 import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
@@ -12,7 +12,7 @@ import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 // ---------------------------------------------------------------------------
 
 export interface ThemeColors {
-  /** 品牌深粉：主按鈕、選取態、路線核心 */
+  /** 焦糖橘：主按鈕、選取態、路線核心 */
   brand: string;
   /** 品牌深色：路線 casing、強調文字 / icon */
   brandDeep: string;
@@ -20,7 +20,7 @@ export interface ThemeColors {
   brandSoft: string;
   /** 品牌色之上的文字 / icon */
   onBrand: string;
-  /** 主文字（深梅紫） */
+  /** 主文字（深墨） */
   ink: string;
   /** 次要文字 */
   inkSecondary: string;
@@ -48,46 +48,46 @@ export interface ThemeColors {
 }
 
 export const lightColors: ThemeColors = {
-  brand: '#DB2777',
-  brandDeep: '#831843',
-  brandSoft: '#FCE7F3',
+  brand: '#E86A17',
+  brandDeep: '#9A3F0A',
+  brandSoft: '#FDEBD9',
   onBrand: '#FFFFFF',
-  ink: '#3B1525',
-  inkSecondary: '#7C6270',
-  background: '#FFF7FA',
+  ink: '#151A20',
+  inkSecondary: '#68707A',
+  background: '#F4F1EA',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
-  surfaceMuted: '#FDF2F8',
-  border: '#F3D1E2',
-  handle: '#D8C2CC',
+  surfaceMuted: '#EFE9DC',
+  border: '#E4DCCB',
+  handle: '#CFC6B4',
   success: '#15803D',
   warning: '#D97706',
   danger: '#DC2626',
-  routeCore: '#DB2777',
-  routeCasing: '#831843',
-  puck: '#DB2777',
+  routeCore: '#F07300',
+  routeCasing: '#5C2A10',
+  puck: '#151A20',
 };
 
 export const darkColors: ThemeColors = {
-  // 夜間品牌色提亮一階，維持在深色表面上的對比（沿用既有夜間 #F472B6 / #F9A8D4）
-  brand: '#F472B6',
-  brandDeep: '#F9A8D4',
-  brandSoft: '#4A1530',
-  onBrand: '#3B1525',
-  ink: '#FDF2F8',
-  inkSecondary: '#C9A8B8',
-  background: '#1A0E14',
-  surface: '#2A1A22',
-  surfaceElevated: '#38222E',
-  surfaceMuted: '#38222E',
+  // 夜間焦糖橘提亮一階，維持深色表面對比
+  brand: '#FF8A3D',
+  brandDeep: '#FBC9A3',
+  brandSoft: '#3A2415',
+  onBrand: '#1A1208',
+  ink: '#F5F1E8',
+  inkSecondary: '#A8B0BA',
+  background: '#0E1116',
+  surface: '#171C23',
+  surfaceElevated: '#1F262F',
+  surfaceMuted: '#1F262F',
   border: 'rgba(255, 255, 255, 0.14)',
   handle: 'rgba(255, 255, 255, 0.32)',
   success: '#4ADE80',
   warning: '#FBBF24',
   danger: '#F87171',
-  routeCore: '#F472B6',
-  routeCasing: '#831843',
-  puck: '#F472B6',
+  routeCore: '#FF8A3D',
+  routeCasing: '#5C2A10',
+  puck: '#F5F1E8',
 };
 
 /** 預設（淺色）色票；需要夜間時改用 darkColors 或 getColors(dark) */
@@ -196,26 +196,26 @@ export const textStyles = StyleSheet.create({
 });
 
 // ---------------------------------------------------------------------------
-// Shadow（中性深梅紫、柔和；三級：card < floating < sheet）
+// Shadow（深墨、柔和；三級：card < floating < sheet）
 // ---------------------------------------------------------------------------
 
 export const shadow: Record<'card' | 'floating' | 'sheet', ViewStyle> = {
   card: {
-    shadowColor: '#3B1525',
+    shadowColor: '#151A20',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 2,
   },
   floating: {
-    shadowColor: '#3B1525',
+    shadowColor: '#151A20',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.16,
     shadowRadius: 16,
     elevation: 6,
   },
   sheet: {
-    shadowColor: '#3B1525',
+    shadowColor: '#151A20',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.18,
     shadowRadius: 24,

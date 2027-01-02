@@ -241,7 +241,7 @@ export async function fetchNearbyPOIs(
       id: `dmv-${idx}`,
       name: s.name,
       brand: '公路局監理站',
-      brandColor: '#DB2777',
+      brandColor: '#C7530A',
       lat: s.lat,
       lon: s.lon,
       distanceKm: haversineKm(lat, lon, s.lat, s.lon),

@@ -245,7 +245,7 @@ export const OpeningHoursPicker: React.FC<OpeningHoursPickerProps> = ({ value, o
                     prev.map((d, i) => (i === selectedDayIdx ? { ...d, closed: val } : d))
                   )
                 }
-                trackColor={{ false: '#E5E7EB', true: '#F472B6' }}
+                trackColor={{ false: '#E5E7EB', true: '#F59E6C' }}
               />
             </View>
           </View>
@@ -276,7 +276,7 @@ export const OpeningHoursPicker: React.FC<OpeningHoursPickerProps> = ({ value, o
               ))}
               {activeDay.slots.length < 3 && (
                 <TouchableOpacity style={styles.addSlotBtn} onPress={() => addDaySlot(selectedDayIdx)}>
-                  <Ionicons name="add-circle-outline" size={15} color="#DB2777" />
+                  <Ionicons name="add-circle-outline" size={15} color="#C7530A" />
                   <Text style={styles.addSlotText}>新增時段（如午／晚餐分開營業）</Text>
                 </TouchableOpacity>
               )}
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modeBtnActive: {
-    backgroundColor: '#DB2777',
+    backgroundColor: '#C7530A',
   },
   modeBtnText: {
     fontSize: 12,
@@ -404,8 +404,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dayTabActive: {
-    backgroundColor: '#DB2777',
-    borderColor: '#DB2777',
+    backgroundColor: '#C7530A',
+    borderColor: '#C7530A',
   },
   dayTabClosed: {
     backgroundColor: '#F3F4F6',
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   addSlotText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DB2777',
+    color: '#C7530A',
   },
   copyRow: {
     flexDirection: 'row',
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   copyBtn: {
     flex: 1,
-    backgroundColor: '#FCE7F3',
+    backgroundColor: '#FDEBD9',
     paddingVertical: 6,
     borderRadius: 8,
     alignItems: 'center',
@@ -453,10 +453,10 @@ const styles = StyleSheet.create({
   copyBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9D174D',
+    color: '#9A3F0A',
   },
   previewBox: {
-    backgroundColor: '#FFF5F9',
+    backgroundColor: '#F7F3EC',
     borderWidth: 1,
     borderColor: '#FBCFE8',
     borderRadius: 10,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   previewTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9D174D',
+    color: '#9A3F0A',
     marginBottom: 4,
   },
   previewLine: {

@@ -47,7 +47,7 @@ export const RouteProgressBar: React.FC<RouteProgressBarProps> = React.memo(
 
           {/* 目前車輛進度游標（隨進度自下而上移動，對齊軌道底部） */}
           <View style={[s.cursorWrap, { bottom: `${cursorBottomPct}%` }]}>
-            <Ionicons name="navigate" size={11} color="#EC4899" />
+            <Ionicons name="navigate" size={11} color="#E86A17" />
           </View>
         </View>
 
@@ -71,7 +71,7 @@ const s = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#DB2777',
+    backgroundColor: '#C7530A',
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
     alignItems: 'center',
@@ -111,7 +111,7 @@ const s = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#EC4899',
+    borderColor: '#E86A17',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',

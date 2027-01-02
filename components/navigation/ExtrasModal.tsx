@@ -78,7 +78,7 @@ export const ExtrasModal: React.FC<ExtrasModalProps> = ({
         <View style={[s.sheet, { backgroundColor: bg }]}>
           <View style={s.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="sparkles" size={20} color="#EC4899" />
+              <Ionicons name="sparkles" size={20} color="#E86A17" />
               <Text style={[s.title, { color: textMain }]}>GOBA 進階工具箱</Text>
             </View>
             <TouchableOpacity onPress={onClose}>
@@ -233,7 +233,7 @@ export const ExtrasModal: React.FC<ExtrasModalProps> = ({
                       </Text>
                     </View>
                     <TouchableOpacity
-                      style={[s.outlineBtn, { borderColor: '#EC4899' }]}
+                      style={[s.outlineBtn, { borderColor: '#E86A17' }]}
                       onPress={() =>
                         Share.share({
                           title: `${t.destName}.gpx`,
@@ -241,7 +241,7 @@ export const ExtrasModal: React.FC<ExtrasModalProps> = ({
                         }).catch(() => {})
                       }
                     >
-                      <Text style={{ color: '#EC4899', fontSize: 11, fontWeight: '800' }}>匯出 GPX</Text>
+                      <Text style={{ color: '#E86A17', fontSize: 11, fontWeight: '800' }}>匯出 GPX</Text>
                     </TouchableOpacity>
                   </View>
                 ))
@@ -263,7 +263,7 @@ const s = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '800' },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
   pinkBtn: {
-    backgroundColor: '#EC4899',
+    backgroundColor: '#E86A17',
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 14,

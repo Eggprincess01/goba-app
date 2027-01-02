@@ -178,7 +178,7 @@ const Marker: React.FC<{
 );
 
 const VIEWPORT_POI_STYLE: Record<string, { icon: string; color: string }> = {
-  attraction: { icon: 'star', color: '#EC4899' },
+  attraction: { icon: 'star', color: '#E86A17' },
   scenic: { icon: 'image', color: '#10B981' },
   mall: { icon: 'bag-handle', color: '#A855F7' },
   hospital: { icon: 'medkit', color: '#EF4444' },
@@ -190,7 +190,7 @@ const VIEWPORT_POI_STYLE: Record<string, { icon: string; color: string }> = {
   convenience_store: { icon: 'storefront', color: '#14B8A6' },
   supermarket: { icon: 'cart', color: '#16A34A' },
   restaurant: { icon: 'restaurant', color: '#EA580C' },
-  beverage: { icon: 'wine', color: '#EC4899' },
+  beverage: { icon: 'wine', color: '#E86A17' },
   cafe: { icon: 'cafe', color: '#92400E' },
   school: { icon: 'school', color: '#6366F1' },
   library: { icon: 'book', color: '#4F46E5' },
@@ -206,7 +206,7 @@ const VIEWPORT_POI_STYLE: Record<string, { icon: string; color: string }> = {
   sports: { icon: 'fitness', color: '#0D9488' },
   transit: { icon: 'train', color: '#2563EB' },
   car_service: { icon: 'build', color: '#64748B' },
-  shop: { icon: 'pricetag', color: '#DB2777' },
+  shop: { icon: 'pricetag', color: '#C7530A' },
   entertainment: { icon: 'film', color: '#9333EA' },
 };
 
@@ -2359,14 +2359,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             );
           })}
 
-        {/* 前方剩餘路線（一般/夜間地圖使用高對比綠色，GOBA 粉主題使用品牌粉紅色） */}
+        {/* 前方剩餘路線（焦糖橘引導帶） */}
         {remainingCoords && (
           <>
             {/* 高德式引導帶：外發光 + 深色 casing 外框 + 主色內線 */}
             {uiState === 'navigation' && (
               <Polyline
                 coordinates={remainingCoords}
-                strokeColor="rgba(219,39,119,0.18)"
+                strokeColor="rgba(240,115,0,0.20)"
                 strokeWidth={18}
                 lineCap="round"
                 lineJoin="round"
@@ -2374,14 +2374,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             )}
             <Polyline
               coordinates={remainingCoords}
-              strokeColor="#831843"
+              strokeColor="#7A2E0E"
               strokeWidth={uiState === 'navigation' ? 13 : 9}
               lineCap="round"
               lineJoin="round"
             />
             <Polyline
               coordinates={remainingCoords}
-              strokeColor="#DB2777"
+              strokeColor="#F07300"
               strokeWidth={uiState === 'navigation' ? 9 : 6}
               lineCap="round"
               lineJoin="round"
@@ -2408,7 +2408,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               <View style={{ alignItems: 'center' }}>
                 <View
                   style={{
-                    backgroundColor: m.is_lagging ? '#DC2626' : m.is_leader ? '#EC4899' : '#0EA5E9',
+                    backgroundColor: m.is_lagging ? '#DC2626' : m.is_leader ? '#E86A17' : '#0EA5E9',
                     paddingHorizontal: 8,
                     paddingVertical: 4,
                     borderRadius: 12,
@@ -2565,7 +2565,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       height: isSel ? 22 : 18,
                       borderRadius: isSel ? 11 : 9,
                       backgroundColor: isSel
-                        ? '#DB2777'
+                        ? '#C7530A'
                         : stop.stopType === 'mrt'
                         ? '#7C3AED'
                         : '#1E293B',
@@ -2646,7 +2646,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       fontSize: 10.5,
                       fontWeight: '800',
                       color: isSel
-                        ? '#DB2777'
+                        ? '#C7530A'
                         : isNight
                         ? '#E2E8F0'
                         : isRailOrMrt
@@ -2730,7 +2730,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
           !activePoiCat &&
           zoomLevel >= 13.8 &&
           viewportPois.slice(0, 24).map((poi) => {
-            const st = VIEWPORT_POI_STYLE[poi.category] || { icon: 'location', color: '#EC4899' };
+            const st = VIEWPORT_POI_STYLE[poi.category] || { icon: 'location', color: '#E86A17' };
             const isSel = nav.inspectedPlace?.id === poi.place_id || nav.inspectedPlace?.placeId === poi.place_id;
             const shortName = poi.name.length > 9 ? `${poi.name.slice(0, 8)}…` : poi.name;
             return (
@@ -2767,7 +2767,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       width: isSel ? 22 : 18,
                       height: isSel ? 22 : 18,
                       borderRadius: isSel ? 11 : 9,
-                      backgroundColor: isSel ? '#EC4899' : st.color,
+                      backgroundColor: isSel ? '#E86A17' : st.color,
                       borderWidth: 1.2,
                       borderColor: '#FFFFFF',
                       alignItems: 'center',
@@ -2788,7 +2788,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     style={{
                       fontSize: 11,
                       fontWeight: isSel ? '800' : '700',
-                      color: isSel ? '#EC4899' : isNight ? '#F8FAFC' : st.color,
+                      color: isSel ? '#E86A17' : isNight ? '#F8FAFC' : st.color,
                       textShadowColor: isNight
                         ? 'rgba(15, 23, 42, 0.94)'
                         : 'rgba(255, 255, 255, 0.96)',
@@ -2811,7 +2811,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               <View
                 style={[
                   styles.nextTurnNodeInner,
-                  { backgroundColor: '#831843' },
+                  { backgroundColor: '#6B2D0C' },
                 ]}
               >
                 <ManeuverArrowIcon
@@ -2892,7 +2892,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             anchor="bottom"
           >
             <View style={styles.destMarkerWrap}>
-              <LinearGradient colors={['#DB2777', '#DB2777']} style={styles.destMarkerBadge}>
+              <LinearGradient colors={['#C7530A', '#C7530A']} style={styles.destMarkerBadge}>
                 <Ionicons name="flag" size={15} color="#FFFFFF" />
               </LinearGradient>
               <View style={styles.destMarkerTip} />
@@ -2929,6 +2929,55 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
       >
         {/* 狀態 1：Browse（Apple Maps 極簡風格：頂部僅保留左上角氣溫膠囊，搜尋列移至底部卡片） */}
         {uiState === 'browse' && (
+          <View style={{ gap: 8 }}>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => handleOpenSearch()}
+              accessibilityLabel="搜尋目的地"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: isNight ? '#1F262F' : '#FFFFFF',
+                borderRadius: 18,
+                paddingLeft: 16,
+                paddingRight: 6,
+                paddingVertical: 6,
+                minHeight: 54,
+                shadowColor: '#151A20',
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.16,
+                shadowRadius: 14,
+                elevation: 6,
+              }}
+            >
+              <Ionicons name="search" size={20} color="#E86A17" />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: isNight ? '#A8B0BA' : '#68707A',
+                }}
+                numberOfLines={1}
+              >
+                搜尋目的地
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: '#151A20',
+                  borderRadius: 13,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                }}
+              >
+                <Ionicons name="navigate" size={13} color="#FF8A3D" />
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>出發</Text>
+              </View>
+            </TouchableOpacity>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <LiquidGlassSurface
@@ -3000,13 +3049,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     paddingVertical: 7,
                   }}
                 >
-                  <Ionicons name="refresh" size={13} color="#F472B6" />
+                  <Ionicons name="refresh" size={13} color="#F59E6C" />
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
                     搜尋這個區域
                   </Text>
                 </LiquidGlassSurface>
               </TouchableOpacity>
             )}
+          </View>
           </View>
         )}
 
@@ -3041,7 +3091,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 6,
-                    backgroundColor: isNight ? 'rgba(255,255,255,0.08)' : 'rgba(219,39,119,0.06)',
+                    backgroundColor: isNight ? 'rgba(255,255,255,0.08)' : 'rgba(199,83,10,0.06)',
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                     borderRadius: 10,
@@ -3090,7 +3140,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           flexDirection: 'row',
                           alignItems: 'center',
                           gap: 4,
-                          backgroundColor: isNight ? 'rgba(236,72,153,0.18)' : 'rgba(236,72,153,0.10)',
+                          backgroundColor: isNight ? 'rgba(232,106,23,0.18)' : 'rgba(232,106,23,0.10)',
                           paddingHorizontal: 8,
                           paddingVertical: 3,
                           borderRadius: 8,
@@ -3100,7 +3150,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           style={{
                             fontSize: 11,
                             fontWeight: '700',
-                            color: isNight ? '#F9A8D4' : '#9D174D',
+                            color: isNight ? '#FBC9A3' : '#9A3F0A',
                             maxWidth: 110,
                           }}
                           numberOfLines={1}
@@ -3111,7 +3161,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           onPress={() => nav.removeWaypoint(wp.id)}
                           hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                         >
-                          <Ionicons name="close-circle" size={13} color="#EC4899" />
+                          <Ionicons name="close-circle" size={13} color="#E86A17" />
                         </TouchableOpacity>
                       </View>
                     ))}
@@ -3138,7 +3188,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       borderRadius: 10,
                     }}
                   >
-                    <Ionicons name="location" size={12} color="#DB2777" />
+                    <Ionicons name="location" size={12} color="#C7530A" />
                     <Text
                       style={[
                         styles.previewDestTitle,
@@ -3167,8 +3217,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         borderRadius: 10,
                       }}
                     >
-                      <Ionicons name="add" size={14} color={isNight ? '#F9A8D4' : '#DB2777'} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: isNight ? '#F9A8D4' : '#DB2777' }}>
+                      <Ionicons name="add" size={14} color={isNight ? '#FBC9A3' : '#C7530A'} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: isNight ? '#FBC9A3' : '#C7530A' }}>
                         停靠點
                       </Text>
                     </TouchableOpacity>
@@ -3182,7 +3232,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 onPress={() => nav.swapOriginAndDestination()}
                 accessibilityLabel="交換起點與終點"
               >
-                <Ionicons name="swap-vertical" size={20} color="#EC4899" />
+                <Ionicons name="swap-vertical" size={20} color="#E86A17" />
               </TouchableOpacity>
             </View>
           </LiquidGlassSurface>
@@ -3298,7 +3348,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                   size={19}
                   color={
                     nav.followMode !== 'free'
-                      ? '#EC4899'
+                      ? '#E86A17'
                       : isNight
                       ? '#F8FAFC'
                       : '#1F2937'
@@ -3322,7 +3372,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       : 'sunny-outline'
                   }
                   size={19}
-                  color={isPinkTheme || isNight ? '#F472B6' : '#1F2937'}
+                  color={isPinkTheme || isNight ? '#F59E6C' : '#1F2937'}
                 />
               </TouchableOpacity>
               <View style={styles.dockDivider} />
@@ -3338,7 +3388,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 <Ionicons
                   name="layers-outline"
                   size={19}
-                  color={layerPanelOpen || mapLayers.mapType !== 'standard' ? '#EC4899' : isNight ? '#F8FAFC' : '#1F2937'}
+                  color={layerPanelOpen || mapLayers.mapType !== 'standard' ? '#E86A17' : isNight ? '#F8FAFC' : '#1F2937'}
                 />
               </TouchableOpacity>
               <View style={styles.dockDivider} />
@@ -3368,7 +3418,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 <Ionicons
                   name="options-outline"
                   size={18}
-                  color={showSettingsPanel ? '#EC4899' : isNight ? '#F8FAFC' : '#1F2937'}
+                  color={showSettingsPanel ? '#E86A17' : isNight ? '#F8FAFC' : '#1F2937'}
                 />
               </TouchableOpacity>
             </LiquidGlassSurface>
@@ -3456,7 +3506,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.optChip, { backgroundColor: '#FCE7F3' }]}
+                style={[styles.optChip, { backgroundColor: '#FDEBD9' }]}
                 onPress={async () => {
                   if (nav.speedKmh > 3 && !nav.isSimulating) {
                     Alert.alert('行車安全保護', '請於車輛靜止時或由乘客操作 GPS 軌跡回放測試。');
@@ -3469,7 +3519,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                   setReplayResults(res);
                 }}
               >
-                <Text style={[styles.optChipText, { color: '#9D174D' }]}>
+                <Text style={[styles.optChipText, { color: '#9A3F0A' }]}>
                   ▶ 執行 15 項 GPS 軌跡回放驗收
                 </Text>
               </TouchableOpacity>
@@ -3659,7 +3709,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             borderRadius={22}
             contentStyle={styles.recenterInner}
           >
-            <Ionicons name="navigate" size={15} color={isNight ? '#F472B6' : '#DB2777'} />
+            <Ionicons name="navigate" size={15} color={isNight ? '#F59E6C' : '#C7530A'} />
             <Text style={[styles.recenterText, !isNight && { color: '#0F172A' }]}>回到車頭視角</Text>
           </LiquidGlassSurface>
         </TouchableOpacity>
@@ -3683,7 +3733,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     isNight && { backgroundColor: 'rgba(255,255,255,0.1)' },
                   ]}
                 >
-                  <Ionicons name="search" size={18} color="#EC4899" />
+                  <Ionicons name="search" size={18} color="#E86A17" />
                   <TextInput
                     ref={searchInputRef}
                     style={[styles.searchInput, isNight && { color: '#FFFFFF' }]}
@@ -3702,7 +3752,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     autoFocus
                   />
                   {searching ? (
-                    <ActivityIndicator size="small" color="#EC4899" />
+                    <ActivityIndicator size="small" color="#E86A17" />
                   ) : searchQuery.length > 0 ? (
                     <TouchableOpacity
                       onPress={() => {
@@ -3742,7 +3792,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                       onLongPress={() => setBindingAnchorSlot('home')}
                     >
                       <View style={styles.commuteIconBox}>
-                        <Ionicons name="home" size={18} color="#EC4899" />
+                        <Ionicons name="home" size={18} color="#E86A17" />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text
@@ -3822,7 +3872,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             <Ionicons
                               name={isClosed ? 'alert-circle' : 'location'}
                               size={16}
-                              color={isClosed ? '#DC2626' : '#EC4899'}
+                              color={isClosed ? '#DC2626' : '#E86A17'}
                             />
                           </View>
                           <View style={{ flex: 1, gap: 2 }}>
@@ -3925,13 +3975,13 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         <Text style={styles.optChipText}>重試搜尋</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.optChip, { backgroundColor: '#FCE7F3' }]}
+                        style={[styles.optChip, { backgroundColor: '#FDEBD9' }]}
                         onPress={() => {
                           setIsSearchOpen(false);
                           handleOpenFeedbackModal(null);
                         }}
                       >
-                        <Text style={[styles.optChipText, { color: '#9D174D' }]}>
+                        <Text style={[styles.optChipText, { color: '#9A3F0A' }]}>
                           + 回報缺少地點
                         </Text>
                       </TouchableOpacity>
@@ -3952,10 +4002,10 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             <View
                               style={[
                                 styles.searchItemIcon,
-                                { backgroundColor: 'rgba(236,72,153,0.14)' },
+                                { backgroundColor: 'rgba(232,106,23,0.14)' },
                               ]}
                             >
-                              <Ionicons name="star" size={15} color="#EC4899" />
+                              <Ionicons name="star" size={15} color="#E86A17" />
                             </View>
                             <View style={{ flex: 1 }}>
                               <Text
@@ -4050,7 +4100,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
             onPress={() => setFleetModalOpen(true)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
-            <Ionicons name="people" size={14} color="#F472B6" />
+            <Ionicons name="people" size={14} color="#F59E6C" />
             <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
               {fleetState.fleet.members.length} 人 · 暗號 {fleetState.fleet.code}
             </Text>
@@ -4109,16 +4159,12 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
         >
           <LiquidGlassSurface
             variant={isNight ? 'dark' : 'light'}
-            borderRadius={uiState === 'navigation' && nav.phase !== 'arrived' ? 24 : 28}
-            style={
-              uiState === 'navigation' && nav.phase !== 'arrived'
-                ? undefined
-                : {
-                    backgroundColor: isNight
-                      ? 'rgba(15, 23, 42, 0.93)'
-                      : 'rgba(255, 255, 255, 0.94)',
-                  }
-            }
+            borderRadius={24}
+            style={{
+              backgroundColor: isNight ? '#14181F' : '#FFFFFF',
+              borderWidth: 1,
+              borderColor: isNight ? 'rgba(255,255,255,0.10)' : '#E4DCCB',
+            }}
             contentStyle={
               uiState === 'navigation' && nav.phase !== 'arrived'
                 ? { padding: 0 }
@@ -4273,7 +4319,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           }}
                         >
                           <LinearGradient
-                            colors={['#DB2777', '#DB2777']}
+                            colors={['#C7530A', '#C7530A']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.primaryGradBtn}
@@ -4405,7 +4451,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           }}
                         >
                           <LinearGradient
-                            colors={['#DB2777', '#DB2777']}
+                            colors={['#C7530A', '#C7530A']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.primaryGradBtn}
@@ -4427,8 +4473,8 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         }}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
                       >
-                        <Ionicons name="chevron-back" size={14} color="#DB2777" />
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#DB2777' }}>
+                        <Ionicons name="chevron-back" size={14} color="#C7530A" />
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#C7530A' }}>
                           返回「{activePoiCat}」搜尋結果清單
                         </Text>
                       </TouchableOpacity>
@@ -4534,7 +4580,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           <Ionicons
                             name={isPlaceFavorite(nav.inspectedPlace) ? 'star' : 'star-outline'}
                             size={17}
-                            color={isPlaceFavorite(nav.inspectedPlace) ? '#EC4899' : '#6B7280'}
+                            color={isPlaceFavorite(nav.inspectedPlace) ? '#E86A17' : '#6B7280'}
                           />
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -4659,7 +4705,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           onPress={() => nav.calculateRoute(nav.inspectedPlace!)}
                         >
                           <LinearGradient
-                            colors={['#DB2777', '#DB2777']}
+                            colors={['#C7530A', '#C7530A']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.primaryGradBtn}
@@ -4752,10 +4798,10 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                               return (
                                 <TouchableOpacity
                                   key={br}
-                                  style={[styles.optChip, act && { backgroundColor: '#FCE7F3' }]}
+                                  style={[styles.optChip, act && { backgroundColor: '#FDEBD9' }]}
                                   onPress={() => setCategoryBrandFilter(br)}
                                 >
-                                  <Text style={[styles.optChipText, act && { color: '#9D174D' }]}>
+                                  <Text style={[styles.optChipText, act && { color: '#9A3F0A' }]}>
                                     {br === '全部' ? '所有品牌' : br}
                                   </Text>
                                 </TouchableOpacity>
@@ -4832,15 +4878,15 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                       nav.calculateRoute(item);
                                     }}
                                     style={{
-                                      backgroundColor: '#FCE7F3',
+                                      backgroundColor: '#FDEBD9',
                                       paddingHorizontal: 10,
                                       paddingVertical: 8,
                                       borderRadius: 12,
                                       alignItems: 'center',
                                     }}
                                   >
-                                    <Ionicons name="navigate" size={14} color="#DB2777" />
-                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#9D174D', marginTop: 2 }}>
+                                    <Ionicons name="navigate" size={14} color="#C7530A" />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#9A3F0A', marginTop: 2 }}>
                                       約 {estMin} 分
                                     </Text>
                                   </TouchableOpacity>
@@ -4918,7 +4964,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                   <View style={{ gap: 10 }}>
                     {nav.recoverableSession && (
                       <View style={styles.recoverInlineBanner}>
-                        <Ionicons name="refresh-circle" size={22} color="#DB2777" />
+                        <Ionicons name="refresh-circle" size={22} color="#C7530A" />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.recoverTitle}>恢復上次未完成的導航？</Text>
                           <Text style={styles.recoverSub} numberOfLines={1}>
@@ -4935,66 +4981,42 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           onPress={nav.dismissRecoveredSession}
                           style={{ padding: 4 }}
                         >
-                          <Ionicons name="close" size={16} color="#9D174D" />
+                          <Ionicons name="close" size={16} color="#9A3F0A" />
                         </TouchableOpacity>
                       </View>
                     )}
 
-                    {/* Apple Maps 風格底部搜尋列＋頭像／設定鈕（收合時僅保留此列） */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => handleOpenSearch()}
-                        style={{
-                          flex: 1,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 8,
-                          backgroundColor: isNight ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.06)',
-                          paddingHorizontal: 14,
-                          paddingVertical: 10,
-                          borderRadius: 20,
-                        }}
-                      >
-                        <Ionicons name="search" size={17} color={isNight ? '#CBD5E1' : '#64748B'} />
-                        <Text
-                          style={{
-                            fontSize: 15,
-                            fontWeight: '600',
-                            color: isNight ? '#CBD5E1' : '#64748B',
-                            flex: 1,
-                          }}
-                          numberOfLines={1}
-                        >
-                          搜尋 GOBA 地圖
-                        </Text>
-                      </TouchableOpacity>
-
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 17, fontWeight: '800', color: isNight ? '#F5F1E8' : '#151A20' }}>
+                        快速前往
+                      </Text>
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => setSheetCollapsed((c) => !c)}
+                        accessibilityLabel={sheetCollapsed ? '展開快速前往' : '收合快速前往'}
                         style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 19,
-                          backgroundColor: isNight ? 'rgba(255,255,255,0.12)' : 'rgba(236,72,153,0.12)',
+                          width: 34,
+                          height: 34,
+                          borderRadius: 12,
+                          backgroundColor: isNight ? 'rgba(255,255,255,0.10)' : '#F4F1EA',
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}
                       >
-                        <Image
-                          source={GOBA_MASCOT}
-                          style={{ width: 32, height: 32, borderRadius: 16 }}
+                        <Ionicons
+                          name={sheetCollapsed ? 'chevron-up' : 'chevron-down'}
+                          size={18}
+                          color={isNight ? '#F5F1E8' : '#151A20'}
                         />
                       </TouchableOpacity>
                     </View>
 
                     {!sheetCollapsed && (
                       <View style={{ gap: 14, marginTop: 4 }}>
-                        {/* GOBA 建議（停車位置或快速探索） */}
+                        {/* 附近探索（停車位置或快速探索） */}
                         <View style={{ gap: 6 }}>
                           <Text style={{ fontSize: 13, fontWeight: '800', color: isNight ? '#F8FAFC' : '#0F172A' }}>
-                            GOBA 建議
+                            附近探索
                           </Text>
                           {savedParking && (
                             <TouchableOpacity
@@ -5050,7 +5072,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                     alignItems: 'center',
                                     gap: 5,
                                     backgroundColor: catActive
-                                      ? '#EC4899'
+                                      ? '#E86A17'
                                       : isNight
                                       ? 'rgba(255,255,255,0.08)'
                                       : 'rgba(15,23,42,0.05)',
@@ -5059,7 +5081,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                     borderRadius: 14,
                                   }}
                                 >
-                                  <Ionicons name={cat.icon as any} size={13} color={catActive ? '#FFFFFF' : '#EC4899'} />
+                                  <Ionicons name={cat.icon as any} size={13} color={catActive ? '#FFFFFF' : '#E86A17'} />
                                   <Text style={{ fontSize: 12, fontWeight: '700', color: catActive ? '#FFFFFF' : isNight ? '#E2E8F0' : '#334155' }}>
                                     {cat.label}
                                   </Text>
@@ -5199,15 +5221,10 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             onPress={() => nav.setVehicleType(v.id)}
                           >
                             {active ? (
-                              <LinearGradient
-                                colors={[v.routeColor, v.routeCasingColor]}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                                style={styles.vehiclePillActive}
-                              >
+                              <View style={[styles.vehiclePillActive, { backgroundColor: '#151A20' }]}>
                                 <Ionicons name={v.iconName as any} size={14} color="#FFFFFF" />
                                 <Text style={styles.vehiclePillTextActive}>{v.shortLabel}</Text>
-                              </LinearGradient>
+                              </View>
                             ) : (
                               <View
                                 style={[
@@ -5263,7 +5280,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             })),
                           ].map((opt) => {
                             const selected = nav.selectedAltIndex === opt.idx;
-                            const accentColor = isPinkTheme ? '#EC4899' : '#16A34A';
+                            const accentColor = isPinkTheme ? '#E86A17' : '#16A34A';
                             // 過路費估計（僅汽車小型車費率；辨識不到收費國道段就不顯示，不編造）
                             const tollEstimate =
                               nav.vehicleType === 'car'
@@ -5286,7 +5303,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                     : '#E2E8F0',
                                   backgroundColor: selected
                                     ? isPinkTheme
-                                      ? 'rgba(236,72,153,0.14)'
+                                      ? 'rgba(232,106,23,0.14)'
                                       : 'rgba(22,163,74,0.12)'
                                     : isNight
                                     ? 'rgba(255,255,255,0.05)'
@@ -5323,7 +5340,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                     style={{
                                       fontSize: 11,
                                       fontWeight: '700',
-                                      color: isNight ? '#F9A8D4' : '#9D174D',
+                                      color: isNight ? '#FBC9A3' : '#9A3F0A',
                                       marginTop: 1,
                                     }}
                                   >
@@ -5368,7 +5385,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           (() => {
                             const toll = estimateTollFromManeuvers(nav.route?.maneuvers);
                             return toll ? (
-                              <Text style={[styles.etaSub, { color: isNight ? '#F9A8D4' : '#9D174D', fontWeight: '700' }]} numberOfLines={1}>
+                              <Text style={[styles.etaSub, { color: isNight ? '#FBC9A3' : '#9A3F0A', fontWeight: '700' }]} numberOfLines={1}>
                                 過路費約 NT${toll.estimatedTwd}（估計，{toll.freewayLabels.join('、')}約 {toll.tolledFreewayKm} 公里，已扣每日 20 公里優惠）
                               </Text>
                             ) : null;
@@ -5386,7 +5403,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                             <Ionicons
                               name={isPlaceFavorite(nav.destination) ? 'star' : 'star-outline'}
                               size={17}
-                              color={isPlaceFavorite(nav.destination) ? '#EC4899' : '#6B7280'}
+                              color={isPlaceFavorite(nav.destination) ? '#E86A17' : '#6B7280'}
                             />
                           </TouchableOpacity>
                         )}
@@ -5448,14 +5465,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                               alignItems: 'center',
                               gap: 6,
                               alignSelf: 'flex-start',
-                              backgroundColor: isNight ? 'rgba(236,72,153,0.18)' : 'rgba(236,72,153,0.10)',
+                              backgroundColor: isNight ? 'rgba(232,106,23,0.18)' : 'rgba(232,106,23,0.10)',
                               paddingHorizontal: 12,
                               paddingVertical: 7,
                               borderRadius: 999,
                             }}
                           >
-                            <Ionicons name="git-branch-outline" size={14} color="#DB2777" />
-                            <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#F9A8D4' : '#9D174D' }}>
+                            <Ionicons name="git-branch-outline" size={14} color="#C7530A" />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#FBC9A3' : '#9A3F0A' }}>
                               沿途搜尋（加油／停車／超商／充電）
                             </Text>
                           </TouchableOpacity>
@@ -5527,18 +5544,10 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                               activeOpacity={0.9}
                               onPress={handleStartNavigationPress}
                             >
-                              <LinearGradient
-                                colors={[
-                                  activeProfile.routeColor,
-                                  activeProfile.routeCasingColor,
-                                ]}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                                style={styles.primaryGradBtn}
-                              >
-                                <Ionicons name="navigate" size={16} color="#FFFFFF" />
+                              <View style={[styles.primaryGradBtn, { backgroundColor: '#151A20' }]}>
+                                <Ionicons name="navigate" size={16} color="#FF8A3D" />
                                 <Text style={styles.primaryBtnText}>開始導航</Text>
-                              </LinearGradient>
+                              </View>
                             </TouchableOpacity>
                           </View>
                         )}
@@ -5564,7 +5573,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                   <ManeuverArrowIcon
                                     type={m.type}
                                     size={18}
-                                    color="#831843"
+                                    color="#6B2D0C"
                                   />
                                 </View>
                                 <View style={{ flex: 1 }}>
@@ -5617,7 +5626,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                     </View>
                     <TouchableOpacity activeOpacity={0.9} onPress={nav.clearRoute}>
                       <LinearGradient
-                        colors={['#EC4899', '#DB2777']}
+                        colors={['#E86A17', '#C7530A']}
                         style={styles.primaryGradBtn}
                       >
                         <Text style={styles.primaryBtnText}>完成導航</Text>
@@ -5662,7 +5671,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                           onPress={() => setFleetModalOpen(true)}
                           style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}
                         >
-                          <Ionicons name="people" size={14} color="#EC4899" />
+                          <Ionicons name="people" size={14} color="#E86A17" />
                           <Text
                             numberOfLines={1}
                             style={{
@@ -5777,14 +5786,14 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 6,
-                        backgroundColor: isNight ? 'rgba(236,72,153,0.20)' : 'rgba(236,72,153,0.10)',
+                        backgroundColor: isNight ? 'rgba(232,106,23,0.20)' : 'rgba(232,106,23,0.10)',
                         paddingHorizontal: 12,
                         paddingVertical: 7,
                         borderRadius: 999,
                       }}
                     >
-                      <Ionicons name="git-branch-outline" size={14} color="#DB2777" />
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#F9A8D4' : '#9D174D' }}>
+                      <Ionicons name="git-branch-outline" size={14} color="#C7530A" />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: isNight ? '#FBC9A3' : '#9A3F0A' }}>
                         沿途搜尋（加油／停車／超商／充電）
                       </Text>
                     </TouchableOpacity>
@@ -5897,7 +5906,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                 <ManeuverArrowIcon
                                   type={m.type}
                                   size={18}
-                                  color={isCurrentStep ? '#FFFFFF' : '#831843'}
+                                  color={isCurrentStep ? '#FFFFFF' : '#6B2D0C'}
                                 />
                               </View>
                               <View style={{ flex: 1 }}>
@@ -5905,7 +5914,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
                                   style={[
                                     styles.maneuverTitle,
                                     isNight && { color: '#F8FAFC' },
-                                    isCurrentStep && { color: '#EC4899', fontWeight: '800' },
+                                    isCurrentStep && { color: '#E86A17', fontWeight: '800' },
                                   ]}
                                 >
                                   {m.instruction}
@@ -6013,7 +6022,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               <TouchableOpacity
                 style={[
                   styles.optChip,
-                  { backgroundColor: '#DB2777', height: 42, justifyContent: 'center' },
+                  { backgroundColor: '#C7530A', height: 42, justifyContent: 'center' },
                 ]}
                 disabled={feedbackGeocoding}
                 onPress={() => handleGeocodeFeedbackAddress()}
@@ -6144,7 +6153,7 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({
               disabled={feedbackSubmitting}
               onPress={handleSubmitFeedback}
             >
-              <LinearGradient colors={['#DB2777', '#DB2777']} style={styles.primaryGradBtn}>
+              <LinearGradient colors={['#C7530A', '#C7530A']} style={styles.primaryGradBtn}>
                 {feedbackSubmitting ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
@@ -6451,7 +6460,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 18,
-    shadowColor: '#831843',
+    shadowColor: '#6B2D0C',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.22,
     shadowRadius: 6,
@@ -6525,7 +6534,7 @@ const styles = StyleSheet.create({
   cancelSearchText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#EC4899',
+    color: '#E86A17',
   },
   searchSheetScroll: {
     paddingHorizontal: 16,
@@ -6550,7 +6559,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FDF2F8',
+    backgroundColor: '#FAF4EA',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -6587,7 +6596,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(236, 72, 153, 0.12)',
+    backgroundColor: 'rgba(232, 106, 23, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -6596,7 +6605,7 @@ const styles = StyleSheet.create({
   searchDistText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#EC4899',
+    color: '#E86A17',
     fontVariant: ['tabular-nums'],
   },
   mascotEmptyBox: {
@@ -6686,7 +6695,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.12)',
   },
-  thenLabel: { fontSize: 12, fontWeight: '700', color: '#F9A8D4' },
+  thenLabel: { fontSize: 12, fontWeight: '700', color: '#FBC9A3' },
   thenText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
   rerouteStrip: {
     flexDirection: 'row',
@@ -6836,7 +6845,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#DB2777',
+    backgroundColor: '#C7530A',
     borderWidth: 2,
     borderColor: '#FFFFFF',
     alignItems: 'center',
@@ -6871,7 +6880,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 8,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderTopColor: '#DB2777',
+    borderTopColor: '#C7530A',
     marginTop: -2,
   },
   // 底部可收合動態資訊卡
@@ -6905,17 +6914,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
-    backgroundColor: '#FCE7F3',
+    backgroundColor: '#FDEBD9',
   },
   placeCatBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#9D174D',
+    color: '#9A3F0A',
   },
   placeDistLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#EC4899',
+    color: '#E86A17',
   },
   placeDetailTitle: {
     fontSize: 19,
@@ -6941,15 +6950,15 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 10,
     borderRadius: 14,
-    backgroundColor: '#FDF2F8',
+    backgroundColor: '#FAF4EA',
   },
-  recoverTitle: { fontSize: 12, fontWeight: '800', color: '#831843' },
-  recoverSub: { fontSize: 11, color: '#9D174D' },
+  recoverTitle: { fontSize: 12, fontWeight: '800', color: '#6B2D0C' },
+  recoverSub: { fontSize: 11, color: '#9A3F0A' },
   recoverBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: '#DB2777',
+    backgroundColor: '#C7530A',
   },
   recoverBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
   loadingRow: {
@@ -6971,7 +6980,7 @@ const styles = StyleSheet.create({
   },
   etaRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
   etaDuration: {
-    fontSize: 25,
+    fontSize: 32,
     fontWeight: '800',
     color: '#111827',
     letterSpacing: -0.5,
@@ -7057,9 +7066,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    height: 46,
+    height: 52,
     borderRadius: 16,
-    shadowColor: '#DB2777',
+    shadowColor: '#151A20',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.28,
     shadowRadius: 8,
@@ -7082,13 +7091,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   maneuverRowActive: {
-    backgroundColor: 'rgba(219, 39, 119, 0.12)',
+    backgroundColor: 'rgba(199, 83, 10, 0.12)',
   },
   maneuverIconCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(219, 39, 119, 0.1)',
+    backgroundColor: 'rgba(199, 83, 10, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -7124,8 +7133,8 @@ const styles = StyleSheet.create({
   brandTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9D174D',
-    backgroundColor: '#FCE7F3',
+    color: '#9A3F0A',
+    backgroundColor: '#FDEBD9',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 5,
@@ -7149,7 +7158,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 14,
-    backgroundColor: '#EC4899',
+    backgroundColor: '#E86A17',
   },
   inlineRouteBtnText: {
     fontSize: 12,
@@ -7160,12 +7169,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: 'rgba(236, 72, 153, 0.1)',
+    backgroundColor: 'rgba(232, 106, 23, 0.1)',
   },
   serviceMicroText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#831843',
+    color: '#6B2D0C',
   },
   feedbackModalBackdrop: {
     flex: 1,
@@ -7200,7 +7209,7 @@ const styles = StyleSheet.create({
   },
   trafficSignalHousingOnRoute: {
     backgroundColor: '#0F172A',
-    borderColor: '#F472B6',
+    borderColor: '#F59E6C',
     borderWidth: 1.6,
     transform: [{ scale: 1.08 }],
   },

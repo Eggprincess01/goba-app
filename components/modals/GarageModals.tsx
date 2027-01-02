@@ -224,7 +224,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🛡️ 強制險到期日設定</Text>
               <TouchableOpacity onPress={onCloseInsuranceModal}>
-                <Ionicons name="close-circle" size={26} color="#9D174D" />
+                <Ionicons name="close-circle" size={26} color="#9A3F0A" />
               </TouchableOpacity>
             </View>
 
@@ -238,7 +238,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
               <Ionicons
                 name={insVehicleDropdownOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color="#9D174D"
+                color="#9A3F0A"
               />
             </TouchableOpacity>
             {insVehicleDropdownOpen && (
@@ -256,14 +256,14 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                     <Text style={styles.dropdownOptionText}>
                       {v.nickname} ({v.plate})
                     </Text>
-                    {v.id === insVehicleId && <Ionicons name="checkmark" size={16} color="#DB2777" />}
+                    {v.id === insVehicleId && <Ionicons name="checkmark" size={16} color="#C7530A" />}
                   </TouchableOpacity>
                 ))}
               </View>
             )}
 
             <View style={styles.statusBoxCard}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#5B2333' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#151A20' }}>
                 目前狀態：
                 {(() => {
                   const d = calcDaysUntilDate(insExpiryInput);
@@ -301,7 +301,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>✅ 驗車 / 排氣定檢設定</Text>
               <TouchableOpacity onPress={onCloseInspectionModal}>
-                <Ionicons name="close-circle" size={26} color="#9D174D" />
+                <Ionicons name="close-circle" size={26} color="#9A3F0A" />
               </TouchableOpacity>
             </View>
 
@@ -315,7 +315,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
               <Ionicons
                 name={inspVehicleDropdownOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color="#9D174D"
+                color="#9A3F0A"
               />
             </TouchableOpacity>
             {inspVehicleDropdownOpen && (
@@ -334,7 +334,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                     <Text style={styles.dropdownOptionText}>
                       {v.nickname} ({v.plate})
                     </Text>
-                    {v.id === inspVehicleId && <Ionicons name="checkmark" size={16} color="#DB2777" />}
+                    {v.id === inspVehicleId && <Ionicons name="checkmark" size={16} color="#C7530A" />}
                   </TouchableOpacity>
                 ))}
               </View>
@@ -399,7 +399,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>⛽ 新增加油紀錄</Text>
               <TouchableOpacity onPress={onCloseRefuelModal}>
-                <Ionicons name="close-circle" size={26} color="#9D174D" />
+                <Ionicons name="close-circle" size={26} color="#9A3F0A" />
               </TouchableOpacity>
             </View>
 
@@ -419,7 +419,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
               <Ionicons
                 name={refuelVehicleDropdownOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color="#9D174D"
+                color="#9A3F0A"
               />
             </TouchableOpacity>
             {refuelVehicleDropdownOpen && (
@@ -437,7 +437,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                       {v.nickname} ({v.plate})
                     </Text>
                     {v.id === refuelVehicleId && (
-                      <Ionicons name="checkmark" size={16} color="#DB2777" />
+                      <Ionicons name="checkmark" size={16} color="#C7530A" />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -459,7 +459,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
               <Ionicons
                 name={refuelFuelDropdownOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color="#9D174D"
+                color="#9A3F0A"
               />
             </TouchableOpacity>
             {refuelFuelDropdownOpen && (
@@ -474,7 +474,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                       {f.label} — ${getFuelUnitPrice(f.key) || '--'}/L
                     </Text>
                     {f.key === refuelFuelType && (
-                      <Ionicons name="checkmark" size={16} color="#DB2777" />
+                      <Ionicons name="checkmark" size={16} color="#C7530A" />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -542,7 +542,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🔧 新增保養 / 維修紀錄</Text>
               <TouchableOpacity onPress={onCloseMaintModal}>
-                <Ionicons name="close-circle" size={26} color="#9D174D" />
+                <Ionicons name="close-circle" size={26} color="#9A3F0A" />
               </TouchableOpacity>
             </View>
 
@@ -556,7 +556,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
               <Ionicons
                 name={maintVehicleDropdownOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color="#9D174D"
+                color="#9A3F0A"
               />
             </TouchableOpacity>
             {maintVehicleDropdownOpen && (
@@ -574,7 +574,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                       {v.nickname} ({v.plate})
                     </Text>
                     {v.id === maintVehicleId && (
-                      <Ionicons name="checkmark" size={16} color="#DB2777" />
+                      <Ionicons name="checkmark" size={16} color="#C7530A" />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -619,16 +619,16 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                 <View
                   style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#5B2333' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#151A20' }}>
                     本次項目明細 ({maintDraftItems.length} 項)
                   </Text>
-                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#DB2777' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#C7530A' }}>
                     合計 NT$ {maintDraftTotal.toLocaleString()}
                   </Text>
                 </View>
                 {maintDraftItems.map((it) => (
                   <View key={it.id} style={styles.maintSubItemRow}>
-                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: '#3B1525' }}>
+                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: '#151A20' }}>
                       • {it.name}
                     </Text>
                     <TextInput
@@ -676,7 +676,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>📊 油耗與歷史明細</Text>
             <TouchableOpacity onPress={onCloseStatsModal}>
-              <Ionicons name="close-circle" size={26} color="#9D174D" />
+              <Ionicons name="close-circle" size={26} color="#9A3F0A" />
             </TouchableOpacity>
           </View>
 
@@ -687,7 +687,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
             </View>
             <View style={styles.oilColDivider} />
             <View style={styles.quotaCol}>
-              <Text style={[styles.quotaVal, { color: '#DB2777' }]}>
+              <Text style={[styles.quotaVal, { color: '#C7530A' }]}>
                 {totalFuelLiters.toFixed(1)} L
               </Text>
               <Text style={styles.quotaLbl}>累積加油</Text>
@@ -716,7 +716,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ fontWeight: '900', color: '#BE185D' }}>
+                        <Text style={{ fontWeight: '900', color: '#A84A0E' }}>
                           NT$ {log.paidAmount}
                         </Text>
                         {log.originalAmount > log.paidAmount && (
@@ -747,7 +747,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text style={{ fontWeight: '900', color: '#5B2333' }}>NT$ {m.totalCost.toLocaleString()}</Text>
+                      <Text style={{ fontWeight: '900', color: '#151A20' }}>NT$ {m.totalCost.toLocaleString()}</Text>
                       {onDeleteMaintLog && (
                         <TouchableOpacity onPress={() => onDeleteMaintLog(m.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                           <Ionicons name="trash-outline" size={16} color="#9CA3AF" />
@@ -775,7 +775,7 @@ export const GarageModals: React.FC<GarageModalsProps> = ({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>✨ 新增愛車到車庫</Text>
               <TouchableOpacity onPress={onCloseAddVehicleModal}>
-                <Ionicons name="close-circle" size={26} color="#9D174D" />
+                <Ionicons name="close-circle" size={26} color="#9A3F0A" />
               </TouchableOpacity>
             </View>
 

@@ -28,8 +28,8 @@ export function ServicesTab({
       <Text style={styles.sectionTitle}>生活工具</Text>
       <View style={[styles.quickGrid, { justifyContent: 'flex-start', gap: 10 }]}>
         {[
-          { label: '考照報名', icon: 'id-card', color: '#DB2777', bg: '#FCE7F3', onPress: onOpenExamModal },
-          { label: '車牌尋找', icon: 'search', color: '#EC4899', bg: '#FCE7F3', onPress: onOpenPlateModal },
+          { label: '考照報名', icon: 'id-card', color: '#C7530A', bg: '#FDEBD9', onPress: onOpenExamModal },
+          { label: '車牌尋找', icon: 'search', color: '#E86A17', bg: '#FDEBD9', onPress: onOpenPlateModal },
           { label: '車隊', icon: 'people', color: '#8B5CF6', bg: '#EDE9FE', onPress: onOpenFleetModal },
           { label: '天氣資訊', icon: 'partly-sunny', color: '#0EA5E9', bg: '#E0F2FE', onPress: () => onSelectTab('home') },
           {
@@ -46,8 +46,8 @@ export function ServicesTab({
           {
             label: '官網主站',
             icon: 'globe-outline',
-            color: '#EC4899',
-            bg: '#FCE7F3',
+            color: '#E86A17',
+            bg: '#FDEBD9',
             onPress: () => Linking.openURL('https://mmlovenn.com').catch(() => Alert.alert('無法開啟網頁')),
           },
         ].map((item) => (

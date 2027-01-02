@@ -95,7 +95,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
         <View style={[s.sheet, { backgroundColor: bg }]}>
           <View style={s.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="people" size={22} color="#EC4899" />
+              <Ionicons name="people" size={22} color="#E86A17" />
               <Text style={[s.title, { color: textMain }]}>
                 {fleet ? `${fleet.name}` : 'GOBA 車隊'}
               </Text>
@@ -145,7 +145,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                           邀請碼 {room.code} · {room.member_count} 人（{room.member_names.join('、')}）
                         </Text>
                       </View>
-                      <Ionicons name="chevron-forward" size={18} color="#EC4899" />
+                      <Ionicons name="chevron-forward" size={18} color="#E86A17" />
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -192,12 +192,12 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                   style={[s.input, { color: textMain, borderColor: isNight ? '#334155' : '#CBD5E1' }]}
                 />
                 <TouchableOpacity
-                  style={[s.secondaryBtn, { borderColor: '#EC4899' }]}
+                  style={[s.secondaryBtn, { borderColor: '#E86A17' }]}
                   disabled={busy || joinCode.trim().length < 4}
                   onPress={() => onJoinFleet(joinCode, nickname)}
                 >
-                  <Ionicons name="enter-outline" size={18} color="#EC4899" />
-                  <Text style={[s.secondaryBtnText, { color: '#EC4899' }]}>加入車隊</Text>
+                  <Ionicons name="enter-outline" size={18} color="#E86A17" />
+                  <Text style={[s.secondaryBtnText, { color: '#E86A17' }]}>加入車隊</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -208,7 +208,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View>
                     <Text style={{ fontSize: 11, color: textSub }}>車隊邀請碼</Text>
-                    <Text style={{ fontSize: 22, fontWeight: '900', color: '#EC4899', letterSpacing: 2 }}>
+                    <Text style={{ fontSize: 22, fontWeight: '900', color: '#E86A17', letterSpacing: 2 }}>
                       {fleet.code}
                     </Text>
                   </View>
@@ -221,7 +221,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                       <Text style={{ fontSize: 12, fontWeight: '700', color: textMain }}>QR</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={[s.smallPill, { backgroundColor: '#EC4899' }]}
+                      style={[s.smallPill, { backgroundColor: '#E86A17' }]}
                       onPress={() =>
                         Share.share({
                           message: `加入我的 GOBA 車隊「${fleet.name}」，邀請碼：${fleet.code}\n${fleet.join_url}`,
@@ -300,7 +300,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                   <Switch
                     value={shareLocation}
                     onValueChange={setShareLocation}
-                    trackColor={{ false: '#64748B', true: '#EC4899' }}
+                    trackColor={{ false: '#64748B', true: '#E86A17' }}
                   />
                 </View>
 
@@ -329,7 +329,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                                 flex: 1,
                                 justifyContent: 'center',
                                 backgroundColor: active
-                                  ? '#EC4899'
+                                  ? '#E86A17'
                                   : isNight
                                   ? '#334155'
                                   : '#E2E8F0',
@@ -351,7 +351,7 @@ export const FleetModal: React.FC<FleetModalProps> = ({
                     </View>
                   </View>
                 ) : (
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#EC4899' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#E86A17' }}>
                     目前語音模式：
                     {curVoiceMode === 'open'
                       ? '大家皆可自由發言'
@@ -464,11 +464,11 @@ export const FleetModal: React.FC<FleetModalProps> = ({
               </View>
 
               <TouchableOpacity
-                style={[s.secondaryBtn, { borderColor: '#EC4899' }]}
+                style={[s.secondaryBtn, { borderColor: '#E86A17' }]}
                 onPress={onDisconnectFleet}
               >
-                <Ionicons name="pause-circle-outline" size={18} color="#EC4899" />
-                <Text style={[s.secondaryBtnText, { color: '#EC4899' }]}>
+                <Ionicons name="pause-circle-outline" size={18} color="#E86A17" />
+                <Text style={[s.secondaryBtnText, { color: '#E86A17' }]}>
                   暫時退出通話（保留車隊群組）
                 </Text>
               </TouchableOpacity>
@@ -538,7 +538,7 @@ const s = StyleSheet.create({
     fontWeight: '600',
   },
   primaryBtn: {
-    backgroundColor: '#EC4899',
+    backgroundColor: '#E86A17',
     borderRadius: 12,
     paddingVertical: 11,
     paddingHorizontal: 14,
@@ -590,7 +590,7 @@ const s = StyleSheet.create({
     borderBottomColor: 'rgba(148, 163, 184, 0.25)',
   },
   leaderTag: {
-    backgroundColor: '#EC4899',
+    backgroundColor: '#E86A17',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,

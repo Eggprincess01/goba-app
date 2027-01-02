@@ -27,8 +27,8 @@ export async function saveCameraAlertLeadMeters(meters: number): Promise<void> {
 export type NavCursorSkin = 'arrow' | 'goba_pink' | 'moto' | 'car';
 
 export const NAV_CURSOR_SKINS: { id: NavCursorSkin; label: string; icon: string; color: string }[] = [
-  { id: 'arrow', label: '標準箭頭', icon: 'navigate', color: '#EC4899' },
-  { id: 'goba_pink', label: '鍋巴粉車', icon: 'heart-circle', color: '#DB2777' },
+  { id: 'arrow', label: '標準箭頭', icon: 'navigate', color: '#E86A17' },
+  { id: 'goba_pink', label: '鍋巴粉車', icon: 'heart-circle', color: '#C7530A' },
   { id: 'moto', label: '重機騎士', icon: 'bicycle', color: '#EA580C' },
   { id: 'car', label: '科技座駕', icon: 'car-sport', color: '#2563EB' },
 ];

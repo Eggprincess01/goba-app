@@ -64,8 +64,8 @@ export const AlongRouteSearch: React.FC<AlongRouteSearchProps> = ({
   onSetDestination,
   onClose,
 }) => {
-  const titleColor = isNight ? '#F8FAFC' : '#5B2333';
-  const subColor = isNight ? '#94A3B8' : '#7C6270';
+  const titleColor = isNight ? '#F8FAFC' : '#151A20';
+  const subColor = isNight ? '#94A3B8' : '#68707A';
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -79,7 +79,7 @@ export const AlongRouteSearch: React.FC<AlongRouteSearchProps> = ({
         >
           <View style={s.headerRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-              <Ionicons name="git-branch-outline" size={17} color="#EC4899" />
+              <Ionicons name="git-branch-outline" size={17} color="#E86A17" />
               <Text style={[s.title, { color: titleColor }]}>沿途搜尋</Text>
             </View>
             <TouchableOpacity onPress={onClose} accessibilityLabel="關閉沿途搜尋" hitSlop={8}>
@@ -101,17 +101,17 @@ export const AlongRouteSearch: React.FC<AlongRouteSearchProps> = ({
                   style={[
                     s.categoryChip,
                     {
-                      borderColor: selected ? '#EC4899' : isNight ? 'rgba(255,255,255,0.14)' : '#F3D1E2',
+                      borderColor: selected ? '#E86A17' : isNight ? 'rgba(255,255,255,0.14)' : '#E4DCCB',
                       backgroundColor: selected
-                        ? 'rgba(236,72,153,0.14)'
+                        ? 'rgba(232,106,23,0.14)'
                         : isNight
                         ? 'rgba(255,255,255,0.05)'
                         : 'rgba(255,240,246,0.7)',
                     },
                   ]}
                 >
-                  <Ionicons name={cat.icon as any} size={17} color={selected ? '#DB2777' : subColor} />
-                  <Text style={[s.categoryLabel, { color: selected ? '#DB2777' : titleColor }]}>
+                  <Ionicons name={cat.icon as any} size={17} color={selected ? '#C7530A' : subColor} />
+                  <Text style={[s.categoryLabel, { color: selected ? '#C7530A' : titleColor }]}>
                     {cat.label}
                   </Text>
                 </TouchableOpacity>
@@ -121,7 +121,7 @@ export const AlongRouteSearch: React.FC<AlongRouteSearchProps> = ({
 
           {loading ? (
             <View style={s.stateBox}>
-              <ActivityIndicator color="#EC4899" />
+              <ActivityIndicator color="#E86A17" />
               <Text style={[s.stateText, { color: subColor }]}>
                 正在搜尋路線前方的{activeCategoryLabel || '地點'}…
               </Text>
@@ -148,7 +148,7 @@ export const AlongRouteSearch: React.FC<AlongRouteSearchProps> = ({
                     style={[
                       s.resultCard,
                       {
-                        borderColor: isNight ? 'rgba(255,255,255,0.10)' : '#F3D1E2',
+                        borderColor: isNight ? 'rgba(255,255,255,0.10)' : '#E4DCCB',
                         backgroundColor: isNight ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.72)',
                       },
                     ]}
@@ -183,7 +183,7 @@ export const AlongRouteSearch: React.FC<AlongRouteSearchProps> = ({
                         onPress={() => onSetDestination(item.place)}
                         style={s.destBtn}
                       >
-                        <Text style={[s.destBtnText, { color: isNight ? '#F9A8D4' : '#DB2777' }]}>
+                        <Text style={[s.destBtnText, { color: isNight ? '#FBC9A3' : '#C7530A' }]}>
                           改目的地
                         </Text>
                       </TouchableOpacity>
@@ -252,7 +252,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#EC4899',
+    backgroundColor: '#E86A17',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,

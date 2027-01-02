@@ -51,7 +51,7 @@ export function GarageTab({
   return (
     <View style={styles.sectionStack}>
       {cloudSyncStatus ? (
-        <Text style={{ fontSize: 11, color: '#9D174D', fontWeight: '600', textAlign: 'right' }}>
+        <Text style={{ fontSize: 11, color: '#9A3F0A', fontWeight: '600', textAlign: 'right' }}>
           ☁️ {cloudSyncStatus}
         </Text>
       ) : null}
@@ -77,7 +77,7 @@ export function GarageTab({
 
       {filteredVehicles.length === 0 ? (
         <BlurView intensity={70} tint="light" style={styles.emptyGarageCard}>
-          <MaterialCommunityIcons name="garage-open-variant" size={48} color="#EC4899" />
+          <MaterialCommunityIcons name="garage-open-variant" size={48} color="#E86A17" />
           <Text style={styles.emptyGarageTitle}>
             {vehicles.length === 0 ? '您的車庫還是空的' : '此分類尚無車輛'}
           </Text>
@@ -129,7 +129,7 @@ export function GarageTab({
                         );
                       }}
                     >
-                      <Ionicons name="ellipsis-horizontal" size={20} color="#9D174D" />
+                      <Ionicons name="ellipsis-horizontal" size={20} color="#9A3F0A" />
                     </TouchableOpacity>
                   </View>
                   <View style={styles.pinkPlateBadge}>
@@ -140,11 +140,11 @@ export function GarageTab({
 
               <View style={styles.garageMetaRow}>
                 <View style={styles.garageMetaItem}>
-                  <Ionicons name="speedometer-outline" size={14} color="#9D174D" />
+                  <Ionicons name="speedometer-outline" size={14} color="#9A3F0A" />
                   <Text style={styles.garageMetaText}>里程 {Number(v.mileage ?? 0).toLocaleString()} km</Text>
                 </View>
                 <View style={styles.garageMetaItem}>
-                  <Ionicons name="shield-checkmark-outline" size={14} color="#DB2777" />
+                  <Ionicons name="shield-checkmark-outline" size={14} color="#C7530A" />
                   <Text style={styles.garageMetaText}>下次保養 {Number(v.nextMaintKm ?? 0).toLocaleString()} km</Text>
                 </View>
               </View>
@@ -156,12 +156,12 @@ export function GarageTab({
       {vehicles.length > 0 && (
         <TouchableOpacity activeOpacity={0.8} onPress={onOpenAddVehicle}>
           <LinearGradient
-            colors={['rgba(251, 207, 232, 0.72)', 'rgba(244, 114, 182, 0.35)']}
+            colors={['rgba(251, 207, 232, 0.72)', 'rgba(245, 158, 108, 0.35)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.addVehicleWideBtn}
           >
-            <Ionicons name="add" size={20} color="#9D174D" />
+            <Ionicons name="add" size={20} color="#9A3F0A" />
             <Text style={styles.addVehicleWideText}>新增車輛</Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -179,8 +179,8 @@ export function GarageTab({
           {
             label: '保養紀錄',
             icon: 'build-outline',
-            color: '#EC4899',
-            bg: '#FCE7F3',
+            color: '#E86A17',
+            bg: '#FDEBD9',
             action: () => requireVehicle(() => onOpenMaint()),
           },
           {

@@ -65,8 +65,8 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
   onChange,
   onClose,
 }) => {
-  const titleColor = isNight ? '#F8FAFC' : '#5B2333';
-  const subColor = isNight ? '#94A3B8' : '#7C6270';
+  const titleColor = isNight ? '#F8FAFC' : '#151A20';
+  const subColor = isNight ? '#94A3B8' : '#68707A';
 
   return (
     <LiquidGlassSurface
@@ -76,7 +76,7 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
     >
       <View style={s.headerRow}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <Ionicons name="layers" size={17} color="#EC4899" />
+          <Ionicons name="layers" size={17} color="#E86A17" />
           <Text style={[s.title, { color: titleColor }]}>地圖圖層</Text>
         </View>
         <TouchableOpacity onPress={onClose} accessibilityLabel="關閉圖層面板" hitSlop={8}>
@@ -96,17 +96,17 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
               style={[
                 s.baseMapCard,
                 {
-                  borderColor: selected ? '#EC4899' : isNight ? 'rgba(255,255,255,0.14)' : '#F3D1E2',
+                  borderColor: selected ? '#E86A17' : isNight ? 'rgba(255,255,255,0.14)' : '#E4DCCB',
                   backgroundColor: selected
-                    ? 'rgba(236,72,153,0.12)'
+                    ? 'rgba(232,106,23,0.12)'
                     : isNight
                     ? 'rgba(255,255,255,0.05)'
                     : 'rgba(255,240,246,0.7)',
                 },
               ]}
             >
-              <Ionicons name={opt.icon as any} size={20} color={selected ? '#DB2777' : subColor} />
-              <Text style={[s.baseMapLabel, { color: selected ? '#DB2777' : titleColor }]}>
+              <Ionicons name={opt.icon as any} size={20} color={selected ? '#C7530A' : subColor} />
+              <Text style={[s.baseMapLabel, { color: selected ? '#C7530A' : titleColor }]}>
                 {opt.label}
               </Text>
               <Text style={[s.baseMapDesc, { color: subColor }]}>{opt.desc}</Text>
@@ -132,10 +132,10 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
               <View
                 style={[
                   s.overlayIconBox,
-                  { backgroundColor: enabled ? 'rgba(236,72,153,0.14)' : isNight ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)' },
+                  { backgroundColor: enabled ? 'rgba(232,106,23,0.14)' : isNight ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)' },
                 ]}
               >
-                <Ionicons name={opt.icon as any} size={16} color={enabled ? '#DB2777' : subColor} />
+                <Ionicons name={opt.icon as any} size={16} color={enabled ? '#C7530A' : subColor} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.overlayLabel, { color: titleColor }]}>{opt.label}</Text>
@@ -144,7 +144,7 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
               <View
                 style={[
                   s.switchTrack,
-                  { backgroundColor: enabled ? '#EC4899' : isNight ? 'rgba(255,255,255,0.18)' : '#E2E8F0' },
+                  { backgroundColor: enabled ? '#E86A17' : isNight ? 'rgba(255,255,255,0.18)' : '#E2E8F0' },
                 ]}
               >
                 <View style={[s.switchThumb, { alignSelf: enabled ? 'flex-end' : 'flex-start' }]} />

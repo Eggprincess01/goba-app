@@ -1,11 +1,14 @@
 import React from 'react';
-import { Alert, Image, Text, TouchableOpacity, View } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { styles } from '../styles/theme';
 import { AccountPrefs, FuelPref, MapCategory, TabType } from '../types';
 import { LiveAqi, LiveOilPrices, LiveWeather, RegionInfo } from '../services/api';
 
+/**
+ * 焦糖墨首頁（2027-01 整套重做）：
+ * 深墨主區塊（搜尋為核心）→ 分類橫滑列 → 服務清單列 → 今日資訊平面卡。
+ * 不再用粉紅玻璃格 + 英雄橫幅的舊骨架。
+ */
 interface HomeTabProps {
   region: RegionInfo;
   weather: LiveWeather | null;
@@ -23,6 +26,12 @@ interface HomeTabProps {
   onOpenPlateModal: () => void;
 }
 
+const INK = '#151A20';
+const PAPER = '#F4F1EA';
+const CARAMEL = '#E86A17';
+const MUTED = '#68707A';
+const LINE = '#E4DCCB';
+
 export function HomeTab({
   region,
   weather,
@@ -39,229 +48,285 @@ export function HomeTab({
   onOpenExamModal,
   onOpenPlateModal,
 }: HomeTabProps) {
-  const homePoiCategories: { label: string; icon: string; color: string; bg: string; category: MapCategory }[] = [
-    { label: '美食', icon: 'restaurant', color: '#EA580C', bg: '#FFEDD5', category: 'restaurant' },
-    { label: '加油站', icon: 'flame', color: '#F97316', bg: '#FFEDD5', category: 'gas_station' },
-    { label: '停車場', icon: 'car', color: '#2563EB', bg: '#DBEAFE', category: 'parking' },
-    { label: '充電站', icon: 'flash', color: '#0891B2', bg: '#CFFAFE', category: 'charging_station' },
-    { label: '超商', icon: 'storefront', color: '#0F766E', bg: '#CCFBF1', category: 'convenience_store' },
-    { label: 'YouBike', icon: 'bicycle', color: '#D97706', bg: '#FEF3C7', category: 'youbike' },
-    { label: '捷運', icon: 'train', color: '#2563EB', bg: '#DBEAFE', category: 'transit_station' },
-    { label: '醫院', icon: 'medkit', color: '#DC2626', bg: '#FEE2E2', category: 'hospital' },
+  const categories: { label: string; icon: string; category: MapCategory }[] = [
+    { label: '美食', icon: 'restaurant', category: 'restaurant' },
+    { label: '加油站', icon: 'flame', category: 'gas_station' },
+    { label: '停車場', icon: 'car', category: 'parking' },
+    { label: '充電站', icon: 'flash', category: 'charging_station' },
+    { label: '超商', icon: 'storefront', category: 'convenience_store' },
+    { label: 'YouBike', icon: 'bicycle', category: 'youbike' },
+    { label: '捷運', icon: 'train', category: 'transit_station' },
+    { label: '醫院', icon: 'medkit', category: 'hospital' },
   ];
 
-  const homeQuickActions = [
-    { label: '我的車庫', icon: 'car-sport', color: '#EC4899', bg: '#FCE7F3', onPress: () => onSelectTab('garage') },
+  const services = [
     {
-      label: '油價查詢',
-      icon: 'flame',
-      color: '#F97316',
-      bg: '#FFEDD5',
-      onPress: () =>
-        Alert.alert(
-          `台灣中油官方牌價${oilPrices?.updateDate ? `（${oilPrices.updateDate}）` : ''}`,
-          `92 無鉛：$${oilPrices?.price92 || '--'} / 公升\n95 無鉛：$${oilPrices?.price95 || '--'} / 公升\n98 無鉛：$${oilPrices?.price98 || '--'} / 公升\n超級柴油：$${oilPrices?.priceDiesel || '--'} / 公升`
-        ),
+      label: '即時路況',
+      sub: '查看附近壅塞與事件',
+      icon: 'pulse',
+      onPress: () => onOpenMapWithCategory('traffic'),
     },
-    {
-      label: '天氣資訊',
-      icon: 'partly-sunny',
-      color: '#0EA5E9',
-      bg: '#E0F2FE',
-      onPress: () =>
-        Alert.alert(
-          `${region.name} 即時氣象`,
-          `目前氣溫：${weather?.temp ?? '--'}°C（${weather?.desc ?? '讀取中'}）\n今日高低溫：${weather?.high ?? '--'}°C / ${weather?.low ?? '--'}°C\n降雨機率：${weather?.rainProb ?? '--'}%\n相對濕度：${weather?.humidity ?? '--'}%\n風速：${weather?.windSpeed ?? '--'} km/h\n空氣品質 AQI：${aqi?.usAqi ?? '--'}（${aqi?.label ?? '--'}）`
-        ),
-    },
-    { label: '即時路況', icon: 'navigate-circle', color: '#F43F5E', bg: '#FFE4E6', onPress: () => onOpenMapWithCategory('traffic') },
-    { label: '考照服務', icon: 'card', color: '#3B82F6', bg: '#DBEAFE', onPress: onOpenExamModal },
-    { label: '車牌服務', icon: 'pricetag', color: '#DB2777', bg: '#FCE7F3', onPress: onOpenPlateModal },
-    { label: '停車資訊', icon: 'location', color: '#2563EB', bg: '#DBEAFE', onPress: () => onOpenMapWithCategory('parking') },
-    { label: '更多服務', icon: 'ellipsis-horizontal-circle', color: '#A855F7', bg: '#F3E8FF', onPress: () => onSelectTab('services') },
+    { label: '我的車庫', sub: '車輛、加油與保養紀錄', icon: 'car-sport', onPress: () => onSelectTab('garage') },
+    { label: '考照服務', sub: '查詢考照名額', icon: 'card', onPress: onOpenExamModal },
+    { label: '車牌服務', sub: '查詢可選車牌', icon: 'pricetag', onPress: onOpenPlateModal },
+    { label: '更多服務', sub: '全部工具與設定', icon: 'grid', onPress: () => onSelectTab('services') },
   ] as const;
 
   return (
-    <View style={styles.sectionStack}>
+    <View style={s.stack}>
       {liveError ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorBannerText}>⚠️ {liveError}</Text>
-          <TouchableOpacity style={styles.errorRetryBtn} onPress={onRefresh}>
-            <Text style={styles.errorRetryText}>重試</Text>
-          </TouchableOpacity>
+        <View style={s.errorBanner}>
+          <Text style={s.errorText} numberOfLines={2}>
+            {liveError}
+          </Text>
+          <Pressable onPress={onRefresh} style={s.errorBtn} accessibilityLabel="重新載入即時資訊">
+            <Text style={s.errorBtnText}>重試</Text>
+          </Pressable>
         </View>
       ) : null}
 
-      {/* 高德式頂部搜尋列：點了進地圖搜尋專頁（可搜地點、商店、門牌） */}
-      <TouchableOpacity activeOpacity={0.88} onPress={onOpenMapSearch} accessibilityLabel="搜尋地點">
-        <BlurView
-          intensity={70}
-          tint="light"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 9,
-            borderRadius: 999,
-            paddingHorizontal: 16,
-            paddingVertical: 13,
-            borderWidth: 1.2,
-            borderColor: 'rgba(255,255,255,0.92)',
-            backgroundColor: 'rgba(255,255,255,0.72)',
-            shadowColor: '#EC4899',
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.14,
-            shadowRadius: 14,
-            elevation: 4,
-          }}
-        >
-          <Ionicons name="search" size={18} color="#DB2777" />
-          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: '#7C6270' }} numberOfLines={1}>
+      {/* 深墨主區塊：地點 + 天氣一句話 + 大搜尋 */}
+      <View style={s.hero}>
+        <View style={s.heroTopRow}>
+          <Pressable onPress={onOpenRegionModal} style={s.regionBtn} accessibilityLabel="切換地區">
+            <Ionicons name={region.isGps ? 'navigate' : 'location'} size={13} color={CARAMEL} />
+            <Text style={s.regionText} numberOfLines={1}>
+              {region.name}
+            </Text>
+            <Ionicons name="chevron-down" size={13} color="#9AA3AD" />
+          </Pressable>
+          <Text style={s.heroWeather} numberOfLines={1}>
+            {weather ? `${weather.temp}° ${weather.desc}` : '天氣載入中'}
+            {aqi ? ` · AQI ${aqi.usAqi}` : ''}
+          </Text>
+        </View>
+        <Text style={s.heroTitle}>今天要去哪？</Text>
+        <Pressable onPress={onOpenMapSearch} style={s.searchBar} accessibilityLabel="搜尋地點、商店或地址">
+          <Ionicons name="search" size={19} color={CARAMEL} />
+          <Text style={s.searchPlaceholder} numberOfLines={1}>
             搜尋地點、商店或地址
           </Text>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 3,
-              backgroundColor: '#EC4899',
-              borderRadius: 999,
-              paddingHorizontal: 10,
-              paddingVertical: 5,
-            }}
-          >
+          <View style={s.routeChip}>
             <Ionicons name="navigate" size={12} color="#FFFFFF" />
-            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>路線</Text>
+            <Text style={s.routeChipText}>路線</Text>
           </View>
-        </BlurView>
-      </TouchableOpacity>
-
-      {/* 分類快捷入口：8 分類完整呈現，點了進地圖分類清單 */}
-      <View style={styles.quickGrid}>
-        {homePoiCategories.map((item) => (
-          <TouchableOpacity
-            key={item.category}
-            style={styles.quickTileWrapper}
-            activeOpacity={0.78}
-            onPress={() => onOpenMapWithCategory(item.category)}
-            accessibilityLabel={`搜尋附近${item.label}`}
-          >
-            <BlurView intensity={55} tint="light" style={styles.quickTileGlass}>
-              <View style={[styles.quickIconBox, { backgroundColor: item.bg }]}>
-                <Ionicons name={item.icon as any} size={23} color={item.color} />
-              </View>
-              <Text style={styles.quickTileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.label}</Text>
-            </BlurView>
-          </TouchableOpacity>
-        ))}
+        </Pressable>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.catRow}
+          style={s.catScroll}
+        >
+          {categories.map((item) => (
+            <Pressable
+              key={item.category}
+              onPress={() => onOpenMapWithCategory(item.category)}
+              style={s.catChip}
+              accessibilityLabel={`搜尋附近${item.label}`}
+            >
+              <Ionicons name={item.icon as any} size={15} color="#F5F1E8" />
+              <Text style={s.catText}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
 
-      <View style={styles.heroBannerImageWrap}>
-        <Image
-          source={require('../assets/hero-banner.jpg')}
-          style={styles.heroBannerImage}
-          resizeMode="cover"
-        />
-      </View>
-
-      <View style={styles.quickGrid}>
-        {homeQuickActions.map((item) => (
-          <TouchableOpacity
+      {/* 服務清單列 */}
+      <View style={s.card}>
+        {services.map((item, idx) => (
+          <Pressable
             key={item.label}
-            style={styles.quickTileWrapper}
-            activeOpacity={0.78}
             onPress={item.onPress}
+            style={[s.serviceRow, idx > 0 && s.rowDivider]}
+            accessibilityLabel={item.label}
           >
-            <BlurView intensity={55} tint="light" style={styles.quickTileGlass}>
-              <View style={[styles.quickIconBox, { backgroundColor: item.bg }]}>
-                <Ionicons name={item.icon as any} size={23} color={item.color} />
-              </View>
-              <Text style={styles.quickTileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.label}</Text>
-            </BlurView>
-          </TouchableOpacity>
+            <View style={s.serviceIcon}>
+              <Ionicons name={item.icon as any} size={18} color={INK} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.serviceLabel}>{item.label}</Text>
+              <Text style={s.serviceSub} numberOfLines={1}>
+                {item.sub}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#B9B0A0" />
+          </Pressable>
         ))}
       </View>
 
-      <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>今日資訊</Text>
-        <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh} disabled={loadingLive}>
-          <Ionicons name="refresh" size={13} color="#9D174D" />
-          <Text style={styles.refreshText}>
-            {loadingLive ? '同步中...' : `更新 ${weather?.updatedAt || '--:--'}`}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity activeOpacity={0.85} onPress={onOpenRegionModal}>
-        <BlurView intensity={65} tint="light" style={styles.glassCard}>
-          <View style={styles.weatherRow}>
-            <View style={[styles.weatherLeft, { flex: 1, minWidth: 0 }]}>
-              <View style={styles.weatherIconCircle}>
-                <Ionicons
-                  name={(weather?.icon as any) || 'partly-sunny'}
-                  size={36}
-                  color={weather?.icon === 'rainy' ? '#3B82F6' : '#F59E0B'}
-                />
-              </View>
-              <View style={{ marginLeft: 12, flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name={region.isGps ? 'navigate' : 'location'} size={12} color="#DB2777" />
-                  <Text style={styles.weatherLocation} numberOfLines={1}>{region.name} ▾</Text>
-                </View>
-                <Text style={styles.weatherTemp}>{weather ? `${weather.temp}°C` : '--°C'}</Text>
-                <Text style={styles.weatherDesc} numberOfLines={1}>
-                  {weather ? `${weather.desc} • 濕度 ${weather.humidity}%` : '即時氣象載入中...'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.weatherRight}>
-              <Text style={styles.weatherHiLo}>
-                <Text style={{ color: '#EF4444', fontWeight: '700' }}>↑ {weather?.high ?? '--'}°C</Text>
-                {'  '}
-                <Text style={{ color: '#3B82F6', fontWeight: '700' }}>↓ {weather?.low ?? '--'}°C</Text>
-              </Text>
-              <View style={styles.rainRow}>
-                <Ionicons name="water" size={13} color="#3B82F6" />
-                <Text style={styles.rainText}>降雨機率 {weather?.rainProb ?? '--'}%</Text>
-              </View>
-              {aqi && (
-                <Text style={{ fontSize: 11, fontWeight: '700', color: aqi.color }}>
-                  AQI {aqi.usAqi} {aqi.label}
-                </Text>
-              )}
-            </View>
+      {/* 今日資訊：天氣 + 油價同一張平面卡 */}
+      <View style={s.card}>
+        <View style={s.infoHeader}>
+          <Text style={s.infoTitle}>今日資訊</Text>
+          <Pressable onPress={onRefresh} disabled={loadingLive} style={s.refreshBtn} accessibilityLabel="更新今日資訊">
+            <Ionicons name="refresh" size={13} color={MUTED} />
+            <Text style={s.refreshText}>{loadingLive ? '同步中' : `更新 ${weather?.updatedAt || '--:--'}`}</Text>
+          </Pressable>
+        </View>
+        <Pressable
+          onPress={() =>
+            Alert.alert(
+              `${region.name} 即時氣象`,
+              `目前氣溫：${weather?.temp ?? '--'}°C（${weather?.desc ?? '讀取中'}）\n今日高低溫：${weather?.high ?? '--'}°C / ${weather?.low ?? '--'}°C\n降雨機率：${weather?.rainProb ?? '--'}%\n相對濕度：${weather?.humidity ?? '--'}%\n風速：${weather?.windSpeed ?? '--'} km/h\n空氣品質 AQI：${aqi?.usAqi ?? '--'}（${aqi?.label ?? '--'}）`
+            )
+          }
+          style={s.weatherRow}
+          accessibilityLabel="查看天氣詳情"
+        >
+          <Text style={s.weatherTemp}>{weather ? `${weather.temp}°` : '--°'}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.weatherDesc} numberOfLines={1}>
+              {weather ? `${region.name} · ${weather.desc}` : '即時氣象載入中'}
+            </Text>
+            <Text style={s.weatherMeta} numberOfLines={1}>
+              高 {weather?.high ?? '--'}° · 低 {weather?.low ?? '--'}° · 降雨 {weather?.rainProb ?? '--'}%
+              {aqi ? ` · AQI ${aqi.usAqi} ${aqi.label}` : ''}
+            </Text>
           </View>
-        </BlurView>
-      </TouchableOpacity>
-
-      <BlurView intensity={65} tint="light" style={styles.glassCard}>
-        <View style={styles.oilHeaderRow}>
-          <Text style={styles.oilCardTitle}>
-            今日油價 (中油官方{oilPrices?.updateDate ? ` ${oilPrices.updateDate}` : ''})
-          </Text>
-          <Text style={styles.oilUnit}>元/公升</Text>
-        </View>
-        <View style={styles.oilColumnsRow}>
-          {[
-            { key: '92' as FuelPref, label: '92 無鉛', val: oilPrices?.price92 || '--' },
-            { key: '95' as FuelPref, label: '95 無鉛', val: oilPrices?.price95 || '--' },
-            { key: '98' as FuelPref, label: '98 無鉛', val: oilPrices?.price98 || '--' },
-            { key: 'diesel' as FuelPref, label: '超柴', val: oilPrices?.priceDiesel || '--' },
-          ].map((f, idx) => {
-            const isPref = prefs.preferredFuel === f.key;
-            return (
-              <React.Fragment key={f.key}>
-                {idx > 0 && <View style={styles.oilColDivider} />}
-                <View style={styles.oilCol}>
-                  <Text style={[styles.oilColLabel, isPref && { color: '#BE185D', fontWeight: '800' }]}>
-                    {f.label}
-                  </Text>
-                  <Text style={[styles.oilColPrice, isPref && { color: '#BE185D' }]}>{f.val}</Text>
+          <Ionicons name={(weather?.icon as any) || 'partly-sunny'} size={26} color={CARAMEL} />
+        </Pressable>
+        <View style={s.oilDivider} />
+        <Pressable
+          onPress={() =>
+            Alert.alert(
+              `台灣中油官方牌價${oilPrices?.updateDate ? `（${oilPrices.updateDate}）` : ''}`,
+              `92 無鉛：$${oilPrices?.price92 || '--'} / 公升\n95 無鉛：$${oilPrices?.price95 || '--'} / 公升\n98 無鉛：$${oilPrices?.price98 || '--'} / 公升\n超級柴油：$${oilPrices?.priceDiesel || '--'} / 公升`
+            )
+          }
+          accessibilityLabel="查看油價詳情"
+        >
+          <View style={s.oilHeader}>
+            <Text style={s.oilTitle}>今日油價{oilPrices?.updateDate ? ` · ${oilPrices.updateDate}` : ''}</Text>
+            <Text style={s.oilUnit}>元 / 公升</Text>
+          </View>
+          <View style={s.oilRow}>
+            {[
+              { key: '92' as FuelPref, label: '92', val: oilPrices?.price92 || '--' },
+              { key: '95' as FuelPref, label: '95', val: oilPrices?.price95 || '--' },
+              { key: '98' as FuelPref, label: '98', val: oilPrices?.price98 || '--' },
+              { key: 'diesel' as FuelPref, label: '超柴', val: oilPrices?.priceDiesel || '--' },
+            ].map((f) => {
+              const isPref = prefs.preferredFuel === f.key;
+              return (
+                <View key={f.key} style={s.oilCol}>
+                  <Text style={[s.oilLabel, isPref && s.oilPref]}>{f.label}</Text>
+                  <Text style={[s.oilPrice, isPref && s.oilPref]}>{f.val}</Text>
                 </View>
-              </React.Fragment>
-            );
-          })}
-        </View>
-      </BlurView>
+              );
+            })}
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  stack: { gap: 14 },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FDECEC',
+    borderWidth: 1,
+    borderColor: '#F3B8B8',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  errorText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#991B1B' },
+  errorBtn: { backgroundColor: '#DC2626', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
+  errorBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  hero: {
+    backgroundColor: INK,
+    borderRadius: 24,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 16,
+  },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  regionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '55%' },
+  regionText: { fontSize: 13, fontWeight: '700', color: '#F5F1E8', flexShrink: 1 },
+  heroWeather: { fontSize: 12.5, fontWeight: '600', color: '#9AA3AD', flexShrink: 1 },
+  heroTitle: { fontSize: 27, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.4, marginTop: 12 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 6,
+    marginTop: 14,
+    minHeight: 52,
+  },
+  searchPlaceholder: { flex: 1, fontSize: 15.5, fontWeight: '600', color: MUTED },
+  routeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: CARAMEL,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  routeChipText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
+  catScroll: { marginTop: 14, marginHorizontal: -18 },
+  catRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  catChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
+  catText: { fontSize: 13, fontWeight: '700', color: '#F5F1E8' },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: LINE,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  serviceRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  rowDivider: { borderTopWidth: 1, borderTopColor: '#F0E9DA' },
+  serviceIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: PAPER,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serviceLabel: { fontSize: 15, fontWeight: '700', color: INK },
+  serviceSub: { fontSize: 12, color: MUTED, marginTop: 1 },
+  infoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  infoTitle: { fontSize: 15, fontWeight: '800', color: INK },
+  refreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
+  refreshText: { fontSize: 11.5, fontWeight: '600', color: MUTED, fontVariant: ['tabular-nums'] },
+  weatherRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  weatherTemp: { fontSize: 40, fontWeight: '800', color: INK, letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  weatherDesc: { fontSize: 14, fontWeight: '700', color: INK },
+  weatherMeta: { fontSize: 12, color: MUTED, marginTop: 3, fontVariant: ['tabular-nums'] },
+  oilDivider: { height: 1, backgroundColor: '#F0E9DA' },
+  oilHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12 },
+  oilTitle: { fontSize: 13, fontWeight: '700', color: MUTED },
+  oilUnit: { fontSize: 11, color: MUTED },
+  oilRow: { flexDirection: 'row', paddingVertical: 10 },
+  oilCol: { flex: 1, alignItems: 'center', gap: 2 },
+  oilLabel: { fontSize: 11.5, fontWeight: '600', color: MUTED },
+  oilPrice: { fontSize: 18, fontWeight: '800', color: INK, fontVariant: ['tabular-nums'] },
+  oilPref: { color: CARAMEL },
+});

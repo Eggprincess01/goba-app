@@ -21,7 +21,6 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { BlurView } from 'expo-blur';
 import { LiquidGlassSurface } from './components/LiquidGlassSurface';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
@@ -102,7 +101,7 @@ WebBrowser.maybeCompleteAuthSession();
 const APP_VERSION = Constants.expoConfig?.version || '1.1.0';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabType>('home');
+  const [activeTab, setActiveTab] = useState<TabType>('map');
   const [region, setRegion] = useState<RegionInfo>(TAIWAN_REGIONS[3]);
   const [refreshing, setRefreshing] = useState(false);
   const [openFleetTrigger, setOpenFleetTrigger] = useState(0);
@@ -725,7 +724,7 @@ export default function App() {
       manufactureYM: newVehicleMfgYM.trim(),
       lastInspectionDate: newVehicleLastInsp.trim(),
       insuranceExpiry: newVehicleInsExpiry.trim(),
-      accentColor: newVehicleCategory === 'scooter' ? '#EC4899' : '#2563EB',
+      accentColor: newVehicleCategory === 'scooter' ? '#E86A17' : '#2563EB',
     };
     const nextList = [item, ...vehicles];
     await persistVehiclesAndSync(nextList);
@@ -1127,14 +1126,7 @@ export default function App() {
   const activeInspVehicle = vehicles.find((v) => v.id === inspVehicleId) || vehicles[0];
 
   return (
-    <LinearGradient
-      colors={['#FFF5F9', '#FCE7F3', '#FDE8F3', '#FFF0F6']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.rootGradient}
-    >
-      <View style={styles.ambientOrbTopRight} pointerEvents="none" />
-      <View style={styles.ambientOrbBottomLeft} pointerEvents="none" />
+    <View style={[styles.rootGradient, { backgroundColor: '#F4F1EA' }]}>
 
       {/* 地圖分頁：首次開啟後常駐保留（切分頁只隱藏不釋放，回來 0 延遲秒開） */}
       {hasOpenedMapTab && (
@@ -1168,13 +1160,6 @@ export default function App() {
               <Text style={styles.homeBrandTitle}>鍋巴 GOBA</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TouchableOpacity style={styles.regionTopPill} onPress={() => setRegionModalVisible(true)}>
-                <Ionicons name={region.isGps ? 'navigate' : 'location'} size={13} color="#DB2777" />
-                <Text style={styles.regionTopPillText} numberOfLines={1}>
-                  {region.name}
-                </Text>
-                <Ionicons name="chevron-down" size={13} color="#9D174D" />
-              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.iconCircleBtn}
                 onPress={() =>
@@ -1184,7 +1169,7 @@ export default function App() {
                   )
                 }
               >
-                <Ionicons name="notifications-outline" size={20} color="#831843" />
+                <Ionicons name="notifications-outline" size={20} color="#6B2D0C" />
               </TouchableOpacity>
             </View>
           </View>
@@ -1200,7 +1185,7 @@ export default function App() {
             </Text>
             {activeTab === 'garage' ? (
               <TouchableOpacity style={styles.addCircleBtn} onPress={() => setAddVehicleModalVisible(true)}>
-                <Ionicons name="add" size={22} color="#DB2777" />
+                <Ionicons name="add" size={22} color="#C7530A" />
               </TouchableOpacity>
             ) : (
               <View style={{ width: 38 }} />
@@ -1215,7 +1200,7 @@ export default function App() {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} tintColor="#EC4899" />
+              <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} tintColor="#E86A17" />
             }
           >
             {activeTab === 'home' && (
@@ -1391,7 +1376,7 @@ export default function App() {
                       <Ionicons
                         name={(isActive ? tab.activeIcon : tab.icon) as any}
                         size={21}
-                        color={isActive ? '#EC4899' : '#7C6270'}
+                        color={isActive ? '#E86A17' : '#68707A'}
                       />
                       <Text style={[styles.liquidTabLabel, isActive && styles.liquidTabLabelActive]}>
                         {tab.label}
@@ -1411,7 +1396,7 @@ export default function App() {
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>📍 選擇地區與定位</Text>
                 <TouchableOpacity onPress={() => setRegionModalVisible(false)}>
-                  <Ionicons name="close-circle" size={26} color="#9D174D" />
+                  <Ionicons name="close-circle" size={26} color="#9A3F0A" />
                 </TouchableOpacity>
               </View>
 
@@ -1442,10 +1427,10 @@ export default function App() {
                       style={[styles.regionRowItem, isCurr && styles.regionRowItemActive]}
                       onPress={() => selectRegion(r)}
                     >
-                      <Text style={[styles.regionRowText, isCurr && { color: '#DB2777', fontWeight: '900' }]}>
+                      <Text style={[styles.regionRowText, isCurr && { color: '#C7530A', fontWeight: '900' }]}>
                         {r.name}
                       </Text>
-                      {isCurr && <Ionicons name="checkmark-circle" size={18} color="#DB2777" />}
+                      {isCurr && <Ionicons name="checkmark-circle" size={18} color="#C7530A" />}
                     </TouchableOpacity>
                   );
                 })}
@@ -1462,7 +1447,7 @@ export default function App() {
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>⚙️ 帳戶資訊設定</Text>
                 <TouchableOpacity onPress={() => setAccountSettingsVisible(false)}>
-                  <Ionicons name="close-circle" size={26} color="#9D174D" />
+                  <Ionicons name="close-circle" size={26} color="#9A3F0A" />
                 </TouchableOpacity>
               </View>
 
@@ -1511,7 +1496,7 @@ export default function App() {
                   <Switch
                     value={prefs.notifyOil}
                     onValueChange={(val) => saveAccountPrefsAndSync({ ...prefs, notifyOil: val })}
-                    trackColor={{ true: '#F472B6' }}
+                    trackColor={{ true: '#F59E6C' }}
                   />
                 </View>
                 <View style={styles.switchRow}>
@@ -1519,7 +1504,7 @@ export default function App() {
                   <Switch
                     value={prefs.notifyInsurance}
                     onValueChange={(val) => saveAccountPrefsAndSync({ ...prefs, notifyInsurance: val })}
-                    trackColor={{ true: '#F472B6' }}
+                    trackColor={{ true: '#F59E6C' }}
                   />
                 </View>
                 <View style={styles.switchRow}>
@@ -1527,7 +1512,7 @@ export default function App() {
                   <Switch
                     value={prefs.notifyMaint}
                     onValueChange={(val) => saveAccountPrefsAndSync({ ...prefs, notifyMaint: val })}
-                    trackColor={{ true: '#F472B6' }}
+                    trackColor={{ true: '#F59E6C' }}
                   />
                 </View>
 
@@ -1668,6 +1653,6 @@ export default function App() {
           onAddVehicle={handleAddVehicle}
         />
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
